@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Джетан — Марсианские шахматы Эдгара Райса Берроуза (1922)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Cormorant Garamond & Inter (Cyrillic) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        parchment: '#faf6ef',
+                        obsidian: '#161d29',
+                        mars: {
+                            orange: '#d96b1f',
+                            burnt: '#ea580c',
+                            gold: '#c48f3d',
+                            deep: '#9a3412'
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+                        sans: ['Inter', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #faf6ef;
+            color: #161d29;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 300px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 340px;
+            }
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f2e9da;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c48f3d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a47228;
+        }
+        .jetan-cell {
+            aspect-ratio: 1 / 1;
+        }
+        .piece-wrapper {
+            transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        .piece-wrapper:hover {
+            transform: translateY(-2px) scale(1.04);
+        }
+        .piece-plaque {
+            font-size: clamp(7.5px, 1.05vw, 10px);
+            line-height: 1.05;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+        }
+        .step-badge {
+            animation: popIn 0.16s ease-out;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-orange-200 selection:text-slate-900">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Manator Arena D6 Sword Duel Modal -->
+    <div id="manator-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#faf6ef] border-2 border-[#c48f3d] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-[#c48f3d]/30 pb-3">
+                <div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-[#d96b1f]">Арена Манатора</div>
+                    <h3 class="font-serif font-bold text-2xl text-[#161d29]">Поединок на мечах (D6)</h3>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-[#161d29] text-amber-300 font-mono text-xs font-bold">1D6 + Бонус</span>
+            </div>
+            <div id="manator-duel-body" class="space-y-4 text-sm text-slate-700"></div>
+            <button id="manator-modal-close" class="w-full py-2.5 rounded-xl bg-[#d96b1f] hover:bg-[#ea580c] text-white font-semibold text-sm transition shadow">
+                Продолжить партию
+            </button>
+        </div>
+    </div>
+
+    <!-- STICKY NAVIGATION -->
+    <header class="sticky top-0 z-40 bg-[#161d29]/95 backdrop-blur-md text-amber-50 border-b border-[#c48f3d]/30 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a href="#top-hero" class="flex items-center gap-3 group">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#d96b1f] to-[#c48f3d] flex items-center justify-center shadow border border-amber-200/40">
+                        <span class="font-serif font-bold text-white text-xl leading-none">Д</span>
+                    </div>
+                    <div>
+                        <div class="font-serif font-bold text-xl tracking-wide text-amber-200 group-hover:text-white transition leading-none">ДЖЕТАН</div>
+                        <div class="text-[10px] sm:text-xs text-slate-400 mt-0.5">Марсианские шахматы • 1922</div>
+                    </div>
+                </a>
+
+                <nav class="hidden lg:flex items-center gap-1 text-xs font-medium">
+                    <a href="#board-section" class="px-3 py-2 rounded-lg hover:bg-white/10 hover:text-amber-300 transition">Доска 10×10</a>
+                    <a href="#cards-section" class="px-3 py-2 rounded-lg hover:bg-white/10 hover:text-amber-300 transition">Карточки и Промты</a>
+                    <a href="#analytics-section" class="px-3 py-2 rounded-lg hover:bg-white/10 hover:text-amber-300 transition">Баланс</a>
+                    <a href="#rules-section" class="px-3 py-2 rounded-lg hover:bg-white/10 hover:text-amber-300 transition">Правила и Споры</a>
+                    <a href="#history-section" class="px-3 py-2 rounded-lg hover:bg-white/10 hover:text-amber-300 transition">Барсум и Художники</a>
+                    <a href="#workshop-section" class="ml-1 px-3.5 py-2 rounded-lg bg-[#d96b1f] hover:bg-[#ea580c] text-white font-semibold transition shadow">3D-Мастерская</a>
+                </nav>
+
+                <button id="mobile-menu-btn" aria-label="Меню" class="lg:hidden p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition">
+                    <span class="text-xl leading-none">☰</span>
+                </button>
+            </div>
+        </div>
+
+        <div id="mobile-menu" class="hidden lg:hidden bg-[#161d29] border-t border-[#c48f3d]/20 px-4 py-3 space-y-1 text-sm">
+            <a href="#board-section" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-amber-100 hover:bg-white/10">Доска 10×10 и Игра</a>
+            <a href="#cards-section" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-amber-100 hover:bg-white/10">Карточки фигур и AI-промты</a>
+            <a href="#analytics-section" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-amber-100 hover:bg-white/10">Аналитика баланса</a>
+            <a href="#rules-section" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-amber-100 hover:bg-white/10">Правила и 8 споров 1922</a>
+            <a href="#history-section" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-amber-100 hover:bg-white/10">Барсум, книги и художники</a>
+            <a href="#workshop-section" class="mobile-nav-link block px-3 py-2.5 rounded-lg bg-[#d96b1f] text-white font-semibold">3D-Мастерская</a>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-16">
+
+        <!-- COMPACT BARSOOMIAN HERO -->
+        <section id="top-hero" class="relative rounded-3xl bg-gradient-to-br from-[#161d29] via-[#1e2736] to-[#4a1b08] text-white p-6 sm:p-8 shadow-xl border border-[#c48f3d]/35 overflow-hidden">
+            <div class="absolute -right-24 -top-24 w-72 h-72 rounded-full bg-[#d96b1f]/20 blur-3xl pointer-events-none"></div>
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div class="space-y-3 max-w-3xl">
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span class="px-2.5 py-1 rounded-full bg-[#c48f3d]/20 text-amber-200 border border-[#c48f3d]/40">Эдгар Райс Берроуз (1922)</span>
+                        <span class="px-2.5 py-1 rounded-full bg-[#d96b1f]/25 text-orange-200 border border-[#d96b1f]/40">Доска 10×10 • 40 фигур</span>
+                        <span class="px-2.5 py-1 rounded-full bg-white/10 text-slate-200 border border-white/20">Стандарт Ф. Экмана (2022)</span>
+                    </div>
+                    <h1 class="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-amber-100 leading-tight">
+                        Джетан — Марсианские шахматы Барсума
+                    </h1>
+                    <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                        Интерактивная доска 10×10 с каноническими векторными фигурками по описаниям 1922 года, точным DFS-инспектором пошаговых траекторий, партией против ИИ, двусторонними карточками с AI-промтами и калькулятором 3D-печати.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2.5 shrink-0">
+                    <a href="#board-section" onclick="switchBoardTab('play')" class="px-4 py-2.5 rounded-xl bg-[#d96b1f] hover:bg-[#ea580c] text-white font-semibold text-xs sm:text-sm transition shadow-lg">
+                        Сыграть партию
+                    </a>
+                    <a href="#cards-section" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-amber-200 border border-[#c48f3d]/40 font-semibold text-xs sm:text-sm transition">
+                        Карточки и Промты
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 1: INTERACTIVE 10x10 BOARD & GAME -->
+        <section id="board-section" class="space-y-5">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#c48f3d]/30 pb-4">
+                <div>
+                    <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#161d29]">Интерактивная доска 10×10</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                        Детализированные канонические фигурки на постаментах с полными подписями. Клетка <strong>j1</strong> всегда оранжевая.
+                    </p>
+                </div>
+
+                <!-- Controls: Plaque Toggle + 3 Tabs -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-[#c48f3d]/40 shadow-sm cursor-pointer text-xs font-semibold text-[#161d29]">
+                        <input type="checkbox" id="toggle-plaques" checked class="w-4 h-4 accent-[#d96b1f] rounded">
+                        <span>Подписи на фигурах</span>
+                    </label>
+
+                    <div class="inline-flex rounded-xl bg-[#161d29] p-1 shadow-inner">
+                        <button id="tab-btn-setup" onclick="switchBoardTab('setup')" class="board-tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-semibold transition">
+                            Расстановка армий
+                        </button>
+                        <button id="tab-btn-map" onclick="switchBoardTab('map')" class="board-tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-semibold transition">
+                            Инспектор ходов
+                        </button>
+                        <button id="tab-btn-play" onclick="switchBoardTab('play')" class="board-tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-semibold transition">
+                            Играть партию
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Board + Sidebar Grid -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                <!-- LEFT: Generously Sized 10x10 Board -->
+                <div class="xl:col-span-7 bg-white rounded-2xl p-3 sm:p-5 border border-[#c48f3d]/35 shadow-md">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs">
+                        <div class="flex items-center gap-2 font-semibold text-slate-700">
+                            <span class="w-3 h-3 rounded-sm bg-[#d96b1f] border border-orange-950/30"></span>
+                            <span>Север: Оранжевые (ряды 9–10)</span>
+                        </div>
+                        <div id="board-top-status" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 font-semibold">
+                            Режим: Расстановка армий
+                        </div>
+                    </div>
+
+                    <!-- Board Frame (max 660px) -->
+                    <div class="max-w-[660px] mx-auto">
+                        <div class="flex items-stretch">
+                            <!-- Ranks 10..1 -->
+                            <div class="flex flex-col justify-between pr-1.5 sm:pr-2 py-1 text-[10px] sm:text-xs font-mono font-bold text-slate-500 select-none">
+                                <span>10</span><span>9</span><span>8</span><span>7</span><span>6</span>
+                                <span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+                            </div>
+
+                            <!-- 10x10 Grid + SVG Path Overlay -->
+                            <div class="relative flex-1 bg-[#161d29] p-1 sm:p-1.5 rounded-xl border-2 border-[#c48f3d]/70 shadow-inner">
+                                <div id="jetan-board" class="grid grid-cols-10 grid-rows-10 w-full select-none">
+                                    <!-- 100 cells rendered by JS -->
+                                </div>
+                                <!-- SVG overlay for exact DFS step chain lines -->
+                                <svg id="board-path-overlay" viewBox="0 0 1000 1000" class="pointer-events-none absolute inset-1 sm:inset-1.5 w-[calc(100%-0.5rem)] sm:w-[calc(100%-0.75rem)] h-[calc(100%-0.5rem)] sm:h-[calc(100%-0.75rem)] z-20"></svg>
+                            </div>
+                        </div>
+
+                        <!-- Files a..j -->
+                        <div class="flex items-center mt-1.5 pl-5 sm:pl-6 pr-1.5">
+                            <div class="grid grid-cols-10 w-full text-center text-[10px] sm:text-xs font-mono font-bold text-slate-500 select-none">
+                                <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span>
+                                <span>f</span><span>g</span><span>h</span><span>i</span><span>j</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100 text-xs text-slate-600">
+                        <div class="flex items-center gap-2 font-semibold text-slate-700">
+                            <span class="w-3 h-3 rounded-sm bg-[#161d29]"></span>
+                            <span>Юг: Чёрные (ряды 1–2)</span>
+                        </div>
+                        <div class="text-slate-500">Правый нижний угол (j1) — оранжевый</div>
+                    </div>
+                </div>
+
+                <!-- RIGHT: Context Sidebar -->
+                <div class="xl:col-span-5 space-y-4">
+
+                    <!-- PANEL 1: SETUP MODE -->
+                    <div id="panel-setup" class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-md space-y-4">
+                        <h3 class="font-serif font-bold text-2xl text-[#161d29]">Расстановка армий</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="setup-sym-diametral" onclick="setSetupSymmetry('diametral')" class="p-2.5 rounded-xl border text-xs text-left transition">
+                                <div class="font-bold">Диаметральная</div>
+                                <div class="text-[11px] opacity-80">Приложение 1922 (e1 ↔ e10)</div>
+                            </button>
+                            <button id="setup-sym-mirror" onclick="setSetupSymmetry('mirror')" class="p-2.5 rounded-xl border text-xs text-left transition">
+                                <div class="font-bold">Зеркальная</div>
+                                <div class="text-[11px] opacity-80">Глава 17 / Манатор (Вождь ↔ Вождь)</div>
+                            </button>
+                        </div>
+
+                        <!-- Dual-Army Large Figurine Showcase -->
+                        <div id="setup-piece-detail" class="rounded-2xl border border-[#c48f3d]/35 p-4 bg-[#faf6ef] space-y-3">
+                            <!-- Filled by JS -->
+                        </div>
+                    </div>
+
+                    <!-- PANEL 2: MOVE INSPECTOR (DFS) -->
+                    <div id="panel-map" class="hidden bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-md space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-serif font-bold text-2xl text-[#161d29]">Инспектор ходов (DFS)</h3>
+                            <span id="map-pos-badge" class="px-2.5 py-1 rounded-lg bg-[#161d29] text-amber-300 font-mono text-xs font-bold">e5</span>
+                        </div>
+
+                        <!-- 8 Selector Buttons with Detailed SVGs -->
+                        <div id="map-piece-chips" class="grid grid-cols-2 gap-2">
+                            <!-- Rendered by JS -->
+                        </div>
+
+                        <!-- Optional Toggles in Inspector -->
+                        <div class="flex flex-wrap gap-2">
+                            <label id="map-thoat-jump-wrap" class="hidden flex-1 flex items-center justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-300 cursor-pointer text-xs">
+                                <span class="font-semibold text-amber-950">Прыгающий Тоат (Гл. 2)</span>
+                                <input type="checkbox" id="map-thoat-jump" class="w-4 h-4 accent-[#d96b1f]">
+                            </label>
+                            <label id="map-odwar-wrap" class="hidden flex-1 flex items-center justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-300 cursor-pointer text-xs">
+                                <span class="font-semibold text-amber-950">Одвар Манатора (5 перьев)</span>
+                                <input type="checkbox" id="map-odwar-mode" class="w-4 h-4 accent-[#d96b1f]">
+                            </label>
+                        </div>
+
+                        <!-- Large Dual-Army Preview & Info -->
+                        <div id="map-piece-info" class="rounded-2xl bg-[#faf6ef] border border-[#c48f3d]/35 p-4 space-y-3 text-xs">
+                            <!-- Rendered by JS -->
+                        </div>
+
+                        <!-- Step-by-Step Path Output -->
+                        <div class="rounded-xl bg-[#161d29] text-amber-100 p-3.5 text-xs space-y-1">
+                            <div class="font-bold text-amber-300">Цепочка шагов без повторов (CHAINED)</div>
+                            <div id="map-path-text" class="text-slate-300">
+                                Наведите или нажмите на подсвеченную клетку, чтобы увидеть линию маршрута (1 → 2 → 3). Клик по любой пустой клетке переставит туда фигуру.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL 3: PLAYABLE JETAN -->
+                    <div id="panel-play" class="hidden bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-md space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-serif font-bold text-2xl text-[#161d29]">Партия в Джетан</h3>
+                            <div id="play-turn-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-[#161d29] text-amber-300">
+                                Ход: Чёрные
+                            </div>
+                        </div>
+
+                        <div id="play-status-banner" class="hidden rounded-xl p-3 text-xs font-bold"></div>
+
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <label class="block text-slate-500 font-semibold mb-1">Соперник</label>
+                                <select id="play-mode-select" class="w-full p-2 rounded-xl border border-slate-300 bg-slate-50 font-medium">
+                                    <option value="pvp">Человек vs Человек</option>
+                                    <option value="ai-novice">ИИ: Новичок</option>
+                                    <option value="ai-tactician" selected>ИИ: Тактик</option>
+                                    <option value="ai-jeddak">ИИ: Джеддак</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-slate-500 font-semibold mb-1">Расстановка</label>
+                                <select id="play-sym-select" class="w-full p-2 rounded-xl border border-slate-300 bg-slate-50 font-medium">
+                                    <option value="diametral">Диаметральная (1922)</option>
+                                    <option value="mirror">Зеркальная (Манатор)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="play-opt-manator" class="accent-[#d96b1f]">
+                                <span>Режим Манатора (D6)</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="play-opt-remove-chief" class="accent-[#d96b1f]">
+                                <span>Удаление Вождя</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                                <input type="checkbox" id="play-opt-thoat-jump" class="accent-[#d96b1f]">
+                                <span>Прыгающий Тоат</span>
+                            </label>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button id="btn-princess-escape" onclick="triggerPrincessEscape()" class="flex-1 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-semibold text-xs transition">
+                                ✨ Бегство Принцессы (1/1)
+                            </button>
+                            <button onclick="undoPlayMove()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold text-xs transition">
+                                ↩ Отменить
+                            </button>
+                            <button onclick="startNewGame()" class="px-3 py-2 rounded-xl bg-[#d96b1f] hover:bg-[#ea580c] text-white font-semibold text-xs transition">
+                                Новая партия
+                            </button>
+                        </div>
+
+                        <!-- Captured Pieces Trays with Miniature SVGs -->
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                                <div class="text-[11px] font-semibold text-slate-500 mb-1.5">Потери Чёрных:</div>
+                                <div id="captured-black" class="flex flex-wrap gap-1 min-h-[28px] items-center text-slate-400">—</div>
+                            </div>
+                            <div class="p-2.5 rounded-xl bg-orange-50/70 border border-orange-200">
+                                <div class="text-[11px] font-semibold text-orange-900 mb-1.5">Потери Оранжевых:</div>
+                                <div id="captured-orange" class="flex flex-wrap gap-1 min-h-[28px] items-center text-orange-400">—</div>
+                            </div>
+                        </div>
+
+                        <!-- Move Log -->
+                        <div>
+                            <div class="text-xs font-semibold text-slate-600 mb-1">Журнал ходов</div>
+                            <div id="play-move-log" class="h-36 overflow-y-auto rounded-xl bg-[#161d29] text-slate-200 p-3 font-mono text-[11px] space-y-1"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: PIECE CATALOG, DOUBLE-SIDED CARDS & AI PROMPT GENERATOR -->
+        <section id="cards-section" class="space-y-6">
+            <div class="border-b border-[#c48f3d]/30 pb-4">
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#161d29]">Каталог фигур, двусторонние карточки и AI-промты</h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Каждая карточка показывает каноническую фигурку (с переключением Чёрная / Оранжевая армия), оборотную мини-сетку ходов и готовый промт для генерации иллюстраций или 3D-референсов.
+                </p>
+            </div>
+
+            <!-- Prompt Controls Bar -->
+            <div class="bg-[#161d29] text-amber-50 rounded-2xl p-5 border border-[#c48f3d]/40 shadow-md grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <div class="lg:col-span-5">
+                    <label for="prompt-army-select" class="block text-xs font-semibold text-amber-300 mb-1.5">Пресет армии [ARMY COLOR]:</label>
+                    <select id="prompt-army-select" class="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-600 text-xs text-white font-medium focus:ring-2 focus:ring-[#d96b1f]">
+                        <option value="black">1. Чёрные Перворождённые Юга (эбен, обсидиан и серебро)</option>
+                        <option value="orange">2. Жёлтые Окар Севера (золотая охра, борода, мех орлука)</option>
+                        <option value="manator-black">3. Красные Манатор — Чёрная армия (чёрная сталь)</option>
+                        <option value="manator-orange">4. Красные Манатор — Оранжевая армия (оранжевый и золото)</option>
+                    </select>
+                </div>
+                <div class="lg:col-span-7 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-end pt-1 lg:pt-5">
+                    <label class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer text-xs">
+                        <input type="checkbox" id="prompt-3d-mode" class="w-4 h-4 accent-[#d96b1f]">
+                        <span>+ 3D-референс на постаменте (resin turntable)</span>
+                    </label>
+                    <label class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800/80 border border-slate-700 cursor-pointer text-xs">
+                        <input type="checkbox" id="prompt-odwar-mode" class="w-4 h-4 accent-[#d96b1f]">
+                        <span>Одвар Манатора (5 перьев)</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- 8 Double-Sided Cards -->
+            <div id="encyclopedia-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5"></div>
+        </section>
+
+        <!-- SECTION 3: BALANCE ANALYTICS (CHART.JS) -->
+        <section id="analytics-section" class="space-y-6">
+            <div class="border-b border-[#c48f3d]/30 pb-4">
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#161d29]">Аналитика баланса и парадокс джетана</h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Эмпирическая боевая ценность по Жан-Луи Казо и Рику Ноултону в сравнении с тактическим охватом поля 10×10.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="font-serif font-bold text-xl text-[#161d29]">1. Боевая ценность (Казо и Ноултон)</h3>
+                            <p class="text-xs text-slate-500">Одношаговый Пантан (2.0) ценнее Воина (1.9) и Падвара (1.7)</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-[11px] font-bold">Шкала 0–10</span>
+                    </div>
+                    <div class="chart-container"><canvas id="cazauxChart"></canvas></div>
+                    <div class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5 text-xs text-slate-700">
+                        <strong>Почему так?</strong> По правилу CHAINED Воин заперт на 50% доски, а Падвар — на 25% (25 клеток из 100), тогда как Пантан способен достичь любой клетки вперёд.
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="font-serif font-bold text-xl text-[#161d29]">2. Целевые клетки из центра (e5)</h3>
+                            <p class="text-xs text-slate-500">Радиус удара и доля доступной площади доски</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-950 text-[11px] font-bold">До 48 клеток</span>
+                    </div>
+                    <div class="chart-container"><canvas id="reachChart"></canvas></div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                        <div class="p-2 rounded-lg bg-amber-50 border border-amber-200"><strong>Вождь/Принц.:</strong> 100%</div>
+                        <div class="p-2 rounded-lg bg-orange-50 border border-orange-200"><strong>Летун:</strong> 50% (прыжки)</div>
+                        <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Двар/Тоат:</strong> 100%</div>
+                        <div class="p-2 rounded-lg bg-red-50 border border-red-200"><strong>Воин / Падвар:</strong> 50% / 25%</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: RULES, 8 DISPUTES OF 1922 & 6 VARIANTS -->
+        <section id="rules-section" class="space-y-8">
+            <div class="border-b border-[#c48f3d]/30 pb-4">
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#161d29]">Свод правил, 8 текстологических споров 1922 года и варианты</h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Сопоставление текста Берроуза, трактовок Л. Линна Смита (2001) и современного стандарта Фредрика Экмана (2019–2022).
+                </p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h3 class="font-serif font-bold text-2xl text-[#161d29]">Матрица всех 8 споров 1922 года</h3>
+                    <input type="text" id="dispute-filter" placeholder="Фильтр по узлу правил..." class="px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-[#faf6ef] focus:outline-none focus:ring-2 focus:ring-[#d96b1f] w-full sm:w-64">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-[#161d29] text-amber-200">
+                                <th class="p-3 rounded-tl-lg">Спорный узел</th>
+                                <th class="p-3">Источник у Берроуза</th>
+                                <th class="p-3">Трактовки (Смит / Экман)</th>
+                                <th class="p-3 rounded-tr-lg bg-[#4a1b08]">Рекомендация для издания</th>
+                            </tr>
+                        </thead>
+                        <tbody id="disputes-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 6 Variant Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center"><h4 class="font-bold text-sm">Классика Экмана (2022)</h4><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">Стандарт</span></div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Диаметральная расстановка, строгое CHAINED, «Храбрая» Принцесса с Бегством, запрет троекратного повторения за 12 полуходов, пат = поражение.</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center"><h4 class="font-bold text-sm">Живой Джетан Манатора</h4><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-100 text-orange-900">Арена D6</span></div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Зеркальная расстановка, Летун становится Одваром (5 перьев), а взятие любой фигуры кроме Принцессы разыгрывается поединком на мечах (кубик D6).</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center"><h4 class="font-bold text-sm">Фикс «Удаление Вождя»</h4><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Турнирный</span></div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Взятие Вождя не-Вождём не фиксирует автоматическую ничью, а просто снимает Вождя с доски; партия продолжается до захвата Принцессы.</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center"><h4 class="font-bold text-sm">Турия-джетан (Thuria Jetan)</h4><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">Abstract Games №24</span></div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Разделяет исход на «большую» и «малую» победу, снижает перекос силы Вождя относительно Летунов и устраняет тупики с угрозой Принцессе.</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center"><h4 class="font-bold text-sm">Эндшпиль Хэндскомба</h4><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">Abstract Games №19</span></div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Ценность фигуры равна числу её шагов; при ≤3 фигурах у сторон побеждает сторона с большей суммой, а 5-ходовый отсчёт действует лишь при равенстве.</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm space-y-2">
+                    <div class="flex justify-between items-center"><h4 class="font-bold text-sm">Джетан-Саранг и Джет-ан</h4><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">Расширения</span></div>
+                    <p class="text-xs text-slate-600 leading-relaxed">Саранг Дж. Спратта добавляет героев и монстров Барсума; Джет-ан Ф. Экмана поворачивает доску ромбом на 45° с дальнобойными ходами.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: BARSOOM HISTORY, BIBLIOGRAPHY, ARTISTS & SETS -->
+        <section id="history-section" class="space-y-8">
+            <div class="border-b border-[#c48f3d]/30 pb-4">
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#161d29]">История Барсума, библиография, художники и наборы</h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Эдгар Райс Берроуз (1875–1950), 11 книг Барсумского цикла, 7 классических иллюстраторов и 3 подхода к созданию физических комплектов.
+                </p>
+            </div>
+
+            <!-- Warning Banner -->
+            <div class="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs sm:text-sm text-amber-950 flex items-start gap-3">
+                <span class="text-amber-600 font-bold text-lg leading-none">⚠</span>
+                <div>
+                    <strong>Не путайте с «Martian Chess» от Looney Labs:</strong> на платформах 3D-моделей (Printables, Yeggi) под названием Martian Chess часто выложена современная абстрактная игра с пирамидками (9 фигур на игрока). Для поиска референсов и STL используйте именно название <strong>Jetan</strong>.
+                </div>
+            </div>
+
+            <!-- 11 Books Table -->
+            <div class="bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h3 class="font-serif font-bold text-2xl text-[#161d29]">Барсумский цикл (11 книг)</h3>
+                    <input type="text" id="book-search" placeholder="Поиск по названию, году или герою..." class="px-3.5 py-2 text-xs rounded-xl border border-slate-300 bg-[#faf6ef] focus:outline-none focus:ring-2 focus:ring-[#d96b1f] w-full sm:w-72">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-[#161d29] text-amber-200">
+                                <th class="p-3 rounded-tl-lg">№</th>
+                                <th class="p-3">Русское название</th>
+                                <th class="p-3">Оригинал</th>
+                                <th class="p-3">Журнал</th>
+                                <th class="p-3">Книга</th>
+                                <th class="p-3 rounded-tr-lg">Главный герой</th>
+                            </tr>
+                        </thead>
+                        <tbody id="books-tbody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 7 Artists + 3 Sets -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-8 bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-4">
+                    <h3 class="font-serif font-bold text-2xl text-[#161d29]">7 классических художников «Марсианских шахмат»</h3>
+                    <div id="artists-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+                </div>
+                <div class="lg:col-span-4 bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-4">
+                    <h3 class="font-serif font-bold text-2xl text-[#161d29]">3 подхода к дизайну</h3>
+                    <div class="space-y-3 text-xs">
+                        <div class="p-3.5 rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30">
+                            <div class="font-bold text-[#d96b1f]">1. Скульптура Дж. Спратта</div>
+                            <p class="text-slate-600 mt-1">Коллекционные смоляные миниатюры 83–165 мм. Подходят под роспись эмалями или аэрозоли, но требуют крупной доски от 60×60 см.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30">
+                            <div class="font-bold text-[#d96b1f]">2. Пиктограммы К. Хэндскомба</div>
+                            <p class="text-slate-600 mt-1">Геометрическая нотация: черта (—) прямо, круг (○) диагональ, восьмиугольник (⬡) любое, треугольник (▲) Пантан, звезда (★) прыжок.</p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30">
+                            <div class="font-bold text-[#d96b1f]">3. 3D-Баухаус RichGames (2023)</div>
+                            <p class="text-slate-600 mt-1">Функциональные FDM-модели без поддержек, где силуэт кубов и ромбов напрямую кодирует формулу хода.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 6: 3D PRINTING WORKSHOP & RULEBOOK -->
+        <section id="workshop-section" class="space-y-8">
+            <div class="border-b border-[#c48f3d]/30 pb-4">
+                <h2 class="font-serif text-3xl sm:text-4xl font-bold text-[#161d29]">3D-Мастерская: калькулятор габаритов и план буклета</h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    Расчёт модульной доски 10×10 (4 квадранта 5×5), высоты фигур, совместимости со столами 3D-принтеров и структуры печатного буклета.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Calculator Controls -->
+                <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-5">
+                    <div>
+                        <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                            <span>Размер одной клетки:</span>
+                            <span id="calc-tile-label" class="text-[#d96b1f] font-bold text-sm">40 мм</span>
+                        </div>
+                        <input type="range" id="calc-tile-slider" min="25" max="60" value="40" step="1" class="w-full accent-[#d96b1f] cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <span>25 мм (Дорожный)</span><span>40 мм (Оптимум)</span><span>60 мм (Клубный)</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Рамка доски:</label>
+                            <select id="calc-border-select" class="w-full p-2.5 text-xs rounded-xl bg-slate-50 border border-slate-300 font-medium">
+                                <option value="10" selected>10 мм (Компакт)</option>
+                                <option value="15">15 мм (Стандарт)</option>
+                                <option value="25">25 мм (Широкий борт)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Технология:</label>
+                            <select id="calc-tech-select" class="w-full p-2.5 text-xs rounded-xl bg-slate-50 border border-slate-300 font-medium">
+                                <option value="sla" selected>SLA / MSLA (Смола)</option>
+                                <option value="fdm">FDM (PLA / ABS)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="calc-tech-guide" class="rounded-xl bg-[#161d29] text-slate-200 p-4 text-xs space-y-1.5"></div>
+                </div>
+
+                <!-- Calculator Outputs -->
+                <div class="lg:col-span-7 bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-5">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <div class="p-3.5 rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30">
+                            <div class="text-[11px] text-slate-500">Поле 10×10</div>
+                            <div id="calc-out-field" class="text-base font-extrabold text-[#161d29]">400 × 400 мм</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30">
+                            <div class="text-[11px] text-slate-500">Доска с рамкой</div>
+                            <div id="calc-out-total" class="text-base font-extrabold text-[#d96b1f]">420 × 420 мм</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30">
+                            <div class="text-[11px] text-slate-500">1 квадрант (5×5 + рамка)</div>
+                            <div id="calc-out-quad" class="text-base font-extrabold text-[#161d29]">210 × 210 мм</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-[11px] text-slate-500">Ø базы (70–75%)</div>
+                            <div id="calc-out-base" class="text-base font-extrabold text-[#161d29]">28–30 мм</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-[11px] text-slate-500">Высота Пантана</div>
+                            <div id="calc-out-panthan" class="text-base font-extrabold text-[#161d29]">42 мм</div>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-[11px] text-slate-500">Высота Вождя</div>
+                            <div id="calc-out-chief" class="text-base font-extrabold text-[#161d29]">72 мм</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="text-xs font-bold text-slate-700">Совместимость 1 квадранта со столами принтеров:</div>
+                        <div id="calc-beds-grid" class="grid grid-cols-3 gap-2 text-xs"></div>
+                    </div>
+
+                    <div class="space-y-2 pt-2 border-t border-slate-100">
+                        <div class="text-xs font-bold text-slate-700">Гравировка скоса постаментов (пиктограммы Хэндскомба):</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Воин</span><strong class="font-mono text-[#d96b1f]">——</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Двар</span><strong class="font-mono text-[#d96b1f]">———</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Падвар</span><strong class="font-mono text-[#d96b1f]">○○</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Летун</span><strong class="font-mono text-[#d96b1f]">○○○★</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Тоат</span><strong class="font-mono text-[#d96b1f]">—○</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Пантан</span><strong class="font-mono text-[#d96b1f]">▲</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Вождь</span><strong class="font-mono text-[#d96b1f]">⬡⬡⬡</strong></div>
+                            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"><span>Принцесса</span><strong class="font-mono text-[#d96b1f]">⬡⬡⬡★</strong></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6-Section Rulebook Accordion -->
+            <div class="bg-white rounded-2xl p-6 border border-[#c48f3d]/35 shadow-sm space-y-3">
+                <h3 class="font-serif font-bold text-2xl text-[#161d29]">План печатного буклета правил (6 разделов, 8–12 стр.)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-700">
+                    <details open class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5">
+                        <summary class="font-bold cursor-pointer text-[#161d29]">1. Легенда и мир Барсума (1 стр.)</summary>
+                        <p class="mt-1.5 text-slate-600">Древняя война Чёрной расы Юга и Жёлтой расы Севера, справка о романе Эдгара Райса Берроуза 1922 года.</p>
+                    </details>
+                    <details class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5">
+                        <summary class="font-bold cursor-pointer text-[#161d29]">2. Комплектация и расстановка (1–2 стр.)</summary>
+                        <p class="mt-1.5 text-slate-600">Доска 10×10 (чёрные на юге, оранжевые на севере, j1 — оранжевая) и диаметральная стартовая расстановка.</p>
+                    </details>
+                    <details class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5">
+                        <summary class="font-bold cursor-pointer text-[#161d29]">3. Законы пошагового хода (2 стр.)</summary>
+                        <p class="mt-1.5 text-slate-600">Правило CHAINED (точное число шагов), смена направления, запрет повторного пересечения клетки и перепрыгивание.</p>
+                    </details>
+                    <details class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5">
+                        <summary class="font-bold cursor-pointer text-[#161d29]">4. Справочник фигур (3–4 стр.)</summary>
+                        <p class="mt-1.5 text-slate-600">Мини-сетки 7×7 и 5×5 для всех 8 типов юнитов, примеры ломаных маршрутов, ограничения цвета у Воина и Падвара.</p>
+                    </details>
+                    <details class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5">
+                        <summary class="font-bold cursor-pointer text-[#161d29]">5. Окончание партии и защита Принцессы (1 стр.)</summary>
+                        <p class="mt-1.5 text-slate-600">Три условия победы, два условия ничьей, «Храбрая» Принцесса, «Бегство» и запрет троекратного повторения.</p>
+                    </details>
+                    <details class="rounded-xl bg-[#faf6ef] border border-[#c48f3d]/30 p-3.5">
+                        <summary class="font-bold cursor-pointer text-[#161d29]">6. Опциональные режимы (1–2 стр.)</summary>
+                        <p class="mt-1.5 text-slate-600">«Режим Манатора» (кубики D6), «Марсианские ставки», «Прыгающий Тоат», «Удаление Вождя» и Thuria Jetan.</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-[#161d29] text-slate-400 border-t border-[#c48f3d]/30 py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div>
+                <div class="font-serif font-bold text-amber-200 text-base">ДЖЕТАН — МАРСИАНСКИЕ ШАХМАТЫ БАРСУМА</div>
+                <div class="mt-0.5 text-slate-500">По роману Эдгара Райса Берроуза (1922) и стандарту Фредрика Экмана (2022)</div>
+            </div>
+            <div class="text-slate-500">Векторные фигурки • Доска 10×10 • DFS • AI-промты • 3D-печать</div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT APPLICATION -->
+    <script>
+        /* ==========================================================================
+           1. CANONICAL SVG FIGURINE FACTORY: renderPieceSVG(type, side, opts)
+           ========================================================================== */
+        let svgUidCounter = 0;
+
+        function renderPieceSVG(type, side = 'black', opts = {}) {
+            const uid = ++svgUidCounter;
+            const isBlack = side === 'black';
+            const isOdwar = type === 'flier' && !!opts.manator;
+            const sizeClass = opts.className || 'w-full h-full';
+
+            // High-contrast sculpted chess palette
+            const fillStart = isBlack ? '#334155' : '#ffc864';
+            const fillMid   = isBlack ? '#182234' : '#ef7d1a';
+            const fillEnd   = isBlack ? '#0b1019' : '#c84b0c';
+            const strokeMain = isBlack ? '#f1f5f9' : '#1a0f07';
+            const strokeSoft = isBlack ? '#cbd5e1' : '#3a1d09';
+            const gemFill    = isBlack ? '#fbbf24' : '#fff7d6';
+            const highlight  = isBlack ? '#ffffff' : '#fff3d6';
+
+            const gradId = `fg-${uid}`;
+            const plinthGradId = `pg-${uid}`;
+            const shadowId = `sh-${uid}`;
+
+            // Shared carved Martian circular plinth
+            const plinth = `
+                <g>
+                    <ellipse cx="50" cy="91.5" rx="34" ry="5.5" fill="url(#${plinthGradId})" stroke="${strokeMain}" stroke-width="2.1"/>
+                    <path d="M22 88 L26 82 L74 82 L78 88 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.9" stroke-linejoin="round"/>
+                    <line x1="27" y1="85.5" x2="73" y2="85.5" stroke="${highlight}" stroke-width="1.1" stroke-opacity="0.55"/>
+                </g>
+            `;
+
+            let body = '';
+
+            if (type === 'chief') {
+                // ВОЖДЬ: Tallest commanding warlord, wide diadem with EXACTLY 10 distinct glowing gemstones, cloak, chest medallion, upright gleaming longsword
+                const gems = [
+                    [31,20],[35,17.2],[39.3,15.3],[43.8,14.2],[48,13.7],
+                    [52,13.7],[56.2,14.2],[60.7,15.3],[65,17.2],[69,20]
+                ].map(([gx, gy]) => `<circle cx="${gx}" cy="${gy}" r="1.85" fill="${gemFill}" stroke="${strokeMain}" stroke-width="0.7"/>`).join('');
+
+                body = `
+                    <!-- Regal Cape -->
+                    <path d="M31 44 C20 55 18 70 24 82 L76 82 C82 70 80 55 69 44 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                    <!-- Broad Torso & Harness -->
+                    <path d="M34 44 L66 44 L62 82 L38 82 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                    <line x1="36" y1="45" x2="62" y2="68" stroke="${strokeSoft}" stroke-width="2"/>
+                    <line x1="64" y1="45" x2="38" y2="68" stroke="${strokeSoft}" stroke-width="2"/>
+                    <circle cx="50" cy="56" r="5" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.5"/>
+                    <!-- Head -->
+                    <ellipse cx="50" cy="32" rx="10.5" ry="11.5" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <!-- Wide Diadem Crown with 10 Gemstones -->
+                    <path d="M29 24 C36 14 64 14 71 24 L67 28 C60 21 40 21 33 28 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.8" stroke-linejoin="round"/>
+                    ${gems}
+                    <!-- Upright Gleaming Martian Longsword (Right Side) -->
+                    <path d="M77 12 L80.5 20 L80 62 L74 62 L73.5 20 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.6" stroke-linejoin="round"/>
+                    <line x1="77" y1="16" x2="77" y2="59" stroke="${strokeSoft}" stroke-width="1"/>
+                    <rect x="69" y="61" width="16" height="3.5" rx="1.2" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.4"/>
+                    <rect x="75" y="64.5" width="4" height="9" rx="1" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.4"/>
+                    <circle cx="77" cy="75" r="2.5" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.2"/>
+                `;
+            } else if (type === 'princess') {
+                // ПРИНЦЕССА: Graceful slender aristocratic silhouette, STRICTLY UNARMED, delicate circlet diadem with 1 prominent radiant central gemstone, flowing silk drapes
+                body = `
+                    <!-- Flowing Silk Drapes -->
+                    <path d="M37 46 C24 56 21 71 27 82 L73 82 C79 71 76 56 63 46 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                    <path d="M35 55 C28 65 29 75 33 82" fill="none" stroke="${highlight}" stroke-width="1.4" stroke-opacity="0.7"/>
+                    <path d="M65 55 C72 65 71 75 67 82" fill="none" stroke="${highlight}" stroke-width="1.4" stroke-opacity="0.7"/>
+                    <!-- Slender Royal Torso & Filigree -->
+                    <path d="M40 44 C40 52 43 58 41 66 L37 82 L63 82 L59 66 C57 58 60 52 60 44 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.9"/>
+                    <path d="M42 48 Q50 56 58 48" fill="none" stroke="${gemFill}" stroke-width="1.6"/>
+                    <path d="M43 57 Q50 63 57 57" fill="none" stroke="${highlight}" stroke-width="1.2" stroke-opacity="0.75"/>
+                    <!-- Neck & Poised Head -->
+                    <rect x="46.5" y="38" width="7" height="7" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.5"/>
+                    <ellipse cx="50" cy="29.5" rx="9.5" ry="11" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <!-- Delicate Circlet Diadem + 1 Prominent Radiant Central Gemstone -->
+                    <path d="M38 24 Q50 18 62 24" fill="none" stroke="${highlight}" stroke-width="2.2" stroke-linecap="round"/>
+                    <polygon points="50,12 54.5,19 50,25.5 45.5,19" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.5" stroke-linejoin="round"/>
+                    <circle cx="50" cy="19" r="1.7" fill="${highlight}"/>
+                `;
+            } else if (type === 'flier') {
+                if (isOdwar) {
+                    // ОДВАР (Манатор): 5 tall upright fanned feathers, dynamic pose, curved short-sword
+                    body = `
+                        <!-- 5 Tall Upright Fanned Feathers -->
+                        <path d="M46 29 C32 22 24 14 23 8 C30 10 38 17 47 26 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.5"/>
+                        <path d="M48 27 C39 17 35 10 35 5 C41 8 46 15 49 25 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.5"/>
+                        <path d="M50 26 C47 16 47 9 50 4 C53 9 53 16 50 26 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.5"/>
+                        <path d="M52 27 C61 17 65 10 65 5 C59 8 54 15 51 25 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.5"/>
+                        <path d="M54 29 C68 22 76 14 77 8 C70 10 62 17 53 26 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.5"/>
+                        <!-- Wind-Swept Cloak -->
+                        <path d="M36 47 C20 53 16 66 22 82 L68 82 L63 47 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Dynamic Torso -->
+                        <path d="M38 46 L62 46 L58 82 L38 82 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                        <!-- Head -->
+                        <ellipse cx="50" cy="36" rx="9" ry="9.5" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                        <!-- Curved Short-Sword -->
+                        <path d="M64 56 Q81 46 84 30 Q76 38 62 50 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.6" stroke-linejoin="round"/>
+                        <line x1="60" y1="54" x2="68" y2="60" stroke="${gemFill}" stroke-width="2.5" stroke-linecap="round"/>
+                    `;
+                } else {
+                    // ЛЕТУН (Гелиум): Unmistakable 3-bladed aircraft propeller crest behind helmet, wind-swept cloak, curved short-sword
+                    body = `
+                        <!-- 3-Bladed Aircraft Propeller Halo/Crest -->
+                        <g transform="translate(50, 27)">
+                            <path d="M-3.5 -3 C-6 -14 -4 -22 0 -23 C4 -22 6 -14 3.5 -3 Z" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.7"/>
+                            <path d="M-3.5 -3 C-6 -14 -4 -22 0 -23 C4 -22 6 -14 3.5 -3 Z" transform="rotate(120)" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.7"/>
+                            <path d="M-3.5 -3 C-6 -14 -4 -22 0 -23 C4 -22 6 -14 3.5 -3 Z" transform="rotate(240)" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.7"/>
+                            <circle cx="0" cy="0" r="4.2" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.6"/>
+                        </g>
+                        <!-- Wind-Swept Cloak -->
+                        <path d="M35 48 C18 54 15 67 22 82 L67 82 L63 48 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Leaping Officer Torso -->
+                        <path d="M38 47 L62 47 L59 82 L38 82 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                        <line x1="40" y1="50" x2="58" y2="68" stroke="${highlight}" stroke-width="1.5" stroke-opacity="0.7"/>
+                        <!-- Winged Helmet Head -->
+                        <ellipse cx="50" cy="38" rx="8.8" ry="9.2" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                        <!-- Curved Short-Sword -->
+                        <path d="M64 56 Q81 46 84 31 Q76 39 62 50 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.6" stroke-linejoin="round"/>
+                        <line x1="60" y1="54" x2="68" y2="60" stroke="${gemFill}" stroke-width="2.4" stroke-linecap="round"/>
+                    `;
+                }
+            } else if (type === 'dwar') {
+                // ДВАР: Broad-shouldered heavy veteran captain, open helmet with EXACTLY 3 tall upright vertical feathers, embossed round metal shield + heavy broadsword
+                body = `
+                    <!-- 3 Tall Upright Vertical Feathers -->
+                    <path d="M39 27 C36 17 37 10 40 7 C43 10 44 17 42 27 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <path d="M48 26 C47 15 48 8 50 5 C52 8 53 15 52 26 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <path d="M58 27 C56 17 57 10 60 7 C63 10 64 17 61 27 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <!-- Broad-Shouldered Heavy Torso -->
+                    <path d="M29 46 L71 46 L66 82 L34 82 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2.1" stroke-linejoin="round"/>
+                    <!-- Open War-Band Helmet & Head -->
+                    <ellipse cx="50" cy="35" rx="10" ry="10.5" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <rect x="39" y="26" width="22" height="4" rx="1.5" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.4"/>
+                    <!-- Embossed Round Metal Shield (Left) -->
+                    <circle cx="31" cy="63" r="14" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2.1"/>
+                    <circle cx="31" cy="63" r="8.5" fill="none" stroke="${highlight}" stroke-width="1.2" stroke-opacity="0.7"/>
+                    <circle cx="31" cy="63" r="3" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.2"/>
+                    <!-- Heavy Broadsword (Right) -->
+                    <path d="M74 22 L78 29 L77.5 64 L70.5 64 L70 29 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.7" stroke-linejoin="round"/>
+                    <rect x="66.5" y="63" width="15" height="3.5" rx="1" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.4"/>
+                    <rect x="72" y="66.5" width="4" height="8" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.4"/>
+                `;
+            } else if (type === 'padwar') {
+                // ПАДВАР: Lean athletic fencer, EXACTLY 2 sweeping feathers angled outward in a clear V-shape, dual-wielding 2 crossed blades (diagonal X)
+                body = `
+                    <!-- 2 Sweeping Feathers in Clear V-Shape -->
+                    <path d="M44 28 C33 19 25 12 21 7 C29 8 38 15 47 25 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <path d="M56 28 C67 19 75 12 79 7 C71 8 62 15 53 25 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <!-- Lean Athletic Torso -->
+                    <path d="M38 45 L62 45 L58 82 L42 82 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                    <!-- Head & Brow-Band -->
+                    <ellipse cx="50" cy="34" rx="9" ry="10" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <path d="M41 28 L59 28" stroke="${gemFill}" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Two Crossed Blades Forming Unmistakable Diagonal X -->
+                    <path d="M23 39 L28 36 L72 72 L68 76 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.5" stroke-linejoin="round"/>
+                    <path d="M77 39 L72 36 L28 72 L32 76 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.5" stroke-linejoin="round"/>
+                    <circle cx="50" cy="56" r="3" fill="${gemFill}" stroke="${strokeMain}" stroke-width="1.3"/>
+                `;
+            } else if (type === 'warrior') {
+                // ВОИН: Square symmetrical disciplined infantryman, EXACTLY 2 strictly vertical parallel upright feathers, tall upright vertical spear + front-braced combat shield
+                body = `
+                    <!-- 2 Strictly Vertical Parallel Feathers -->
+                    <path d="M42.5 27 C41 16 41.5 9 44 6 C46.5 9 47 16 45.5 27 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <path d="M54.5 27 C53 16 53.5 9 56 6 C58.5 9 59 16 57.5 27 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.6"/>
+                    <!-- Tall Upright Vertical Spear (Right) -->
+                    <line x1="75" y1="22" x2="75" y2="82" stroke="${strokeMain}" stroke-width="3.2" stroke-linecap="round"/>
+                    <line x1="75" y1="22" x2="75" y2="82" stroke="${gemFill}" stroke-width="1.4" stroke-linecap="round"/>
+                    <polygon points="75,6 80,22 75,25 70,22" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.6" stroke-linejoin="round"/>
+                    <!-- Square Symmetrical Infantry Torso -->
+                    <rect x="33" y="45" width="34" height="37" rx="3" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <!-- Head & Headband -->
+                    <ellipse cx="50" cy="34.5" rx="9.5" ry="10" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <line x1="40.5" y1="28.5" x2="59.5" y2="28.5" stroke="${gemFill}" stroke-width="2.5"/>
+                    <!-- Front-Braced Rectangular Combat Shield -->
+                    <path d="M26 49 L54 49 L54 69 C54 76 40 80 40 80 C40 80 26 76 26 69 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2.1" stroke-linejoin="round"/>
+                    <line x1="40" y1="51" x2="40" y2="77" stroke="${highlight}" stroke-width="1.5" stroke-opacity="0.75"/>
+                    <line x1="28" y1="62" x2="52" y2="62" stroke="${highlight}" stroke-width="1.5" stroke-opacity="0.75"/>
+                `;
+            } else if (type === 'thoat') {
+                // ТОАТ: Classic-chess-knight-style cavalry: hornless equine steed with 8 distinct slender legs (padded feet, zero hooves), wide flat paddle-shaped tail, mounted rider with 2 upright feathers + angled war lance
+                body = `
+                    <!-- Angled War Lance (Diagonal behind/front) -->
+                    <line x1="16" y1="15" x2="82" y2="48" stroke="${strokeMain}" stroke-width="2.8" stroke-linecap="round"/>
+                    <line x1="16" y1="15" x2="82" y2="48" stroke="${gemFill}" stroke-width="1.2" stroke-linecap="round"/>
+                    <polygon points="10,12 22,13 18,20" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.3"/>
+                    <!-- Wide Flat Paddle-Shaped Tail (Right) -->
+                    <path d="M68 54 C77 50 85 52 88 58 C84 63 76 62 67 59 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.8" stroke-linejoin="round"/>
+                    <!-- 8 Distinct Slender Legs with Soft Rounded Padded Feet (Zero Hooves) -->
+                    <g stroke="${strokeMain}" stroke-width="1.6" stroke-linecap="round">
+                        <!-- Back 4 legs (slightly shaded) -->
+                        <line x1="34" y1="64" x2="27" y2="81" stroke-width="2.4"/><circle cx="27" cy="81" r="1.9" fill="${gemFill}"/>
+                        <line x1="42" y1="64" x2="38" y2="81" stroke-width="2.4"/><circle cx="38" cy="81" r="1.9" fill="${gemFill}"/>
+                        <line x1="56" y1="64" x2="54" y2="81" stroke-width="2.4"/><circle cx="54" cy="81" r="1.9" fill="${gemFill}"/>
+                        <line x1="64" y1="64" x2="65" y2="81" stroke-width="2.4"/><circle cx="65" cy="81" r="1.9" fill="${gemFill}"/>
+                        <!-- Front 4 legs -->
+                        <line x1="31" y1="62" x2="21" y2="81" stroke-width="2.8"/><circle cx="21" cy="81" r="2.1" fill="${gemFill}"/>
+                        <line x1="39" y1="63" x2="33" y2="81" stroke-width="2.8"/><circle cx="33" cy="81" r="2.1" fill="${gemFill}"/>
+                        <line x1="59" y1="63" x2="60" y2="81" stroke-width="2.8"/><circle cx="60" cy="81" r="2.1" fill="${gemFill}"/>
+                        <line x1="67" y1="62" x2="73" y2="81" stroke-width="2.8"/><circle cx="73" cy="81" r="2.1" fill="${gemFill}"/>
+                    </g>
+                    <!-- Sleek Hornless Martian Steed Body & Neck -->
+                    <path d="M29 52 C33 48 63 48 70 53 C73 58 70 65 63 65 L34 65 C27 65 25 58 29 52 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <path d="M31 54 C26 45 24 37 28 32 L18 35 C15 38 17 42 22 42 L28 43 L27 56 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.9" stroke-linejoin="round"/>
+                    <!-- Mounted Rider with 2 Upright Feathers -->
+                    <path d="M47 22 C45.5 14 46.5 9 48 7 C49.5 9 50.5 14 49 22 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.3"/>
+                    <path d="M52 22 C50.5 14 51.5 9 53 7 C54.5 9 55.5 14 54 22 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.3"/>
+                    <circle cx="50.5" cy="27" r="6.2" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.8"/>
+                    <path d="M42 35 L59 35 L57 51 L44 51 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.8" stroke-linejoin="round"/>
+                `;
+            } else if (type === 'panthan') {
+                // ПАНТАН: Compact lower-profile aggressively forward-leaning mercenary swordsman, EXACTLY 1 single upright feather, short notched sword + combat dagger
+                body = `
+                    <!-- 1 Single Upright Feather -->
+                    <path d="M48 37 C46.5 26 47.5 18 50 14 C52.5 18 53.5 26 52 37 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="1.7"/>
+                    <!-- Compact Forward-Leaning Torso -->
+                    <path d="M36 53 L61 53 L64 82 L33 82 Z" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2" stroke-linejoin="round"/>
+                    <line x1="38" y1="56" x2="58" y2="75" stroke="${strokeSoft}" stroke-width="2"/>
+                    <!-- Head & Simple Leather Headband -->
+                    <ellipse cx="49" cy="44" rx="8.8" ry="9" fill="url(#${gradId})" stroke="${strokeMain}" stroke-width="2"/>
+                    <line x1="40.5" y1="39" x2="57.5" y2="39" stroke="${gemFill}" stroke-width="2.2"/>
+                    <!-- Short Notched Sword (Right) -->
+                    <path d="M62 60 L79 44 L82 47 L75 54 L77 56 L66 65 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.6" stroke-linejoin="round"/>
+                    <!-- Combat Dagger (Left) -->
+                    <path d="M36 62 L21 53 L24 62 L35 67 Z" fill="${highlight}" stroke="${strokeMain}" stroke-width="1.5" stroke-linejoin="round"/>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 100 100" class="${sizeClass}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${type}">
+                    <defs>
+                        <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${fillStart}"/>
+                            <stop offset="55%" stop-color="${fillMid}"/>
+                            <stop offset="100%" stop-color="${fillEnd}"/>
+                        </linearGradient>
+                        <linearGradient id="${plinthGradId}" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="${fillStart}"/>
+                            <stop offset="100%" stop-color="${fillEnd}"/>
+                        </linearGradient>
+                        <filter id="${shadowId}" x="-15%" y="-15%" width="130%" height="130%">
+                            <feDropShadow dx="0" dy="2" stdDeviation="1.8" flood-color="#000000" flood-opacity="0.45"/>
+                        </filter>
+                    </defs>
+                    <g filter="url(#${shadowId})">
+                        ${plinth}
+                        ${body}
+                    </g>
+                </svg>
+            `;
+        }
+
+        /* ==========================================================================
+           2. CORE DATA
+           ========================================================================== */
+        const PIECES = {
+            chief: {
+                id: 'chief', nameRu: 'Вождь', nameEn: 'Chief',
+                count: 1, startPos: 'e1 / f10', symbol: '⬡⬡⬡',
+                insignia: 'Диадема с 10 драгоценными камнями', steps: 3, jump: false,
+                reachCenter: 48, cazaux: null, endgameCat: 'Кат. 12', coverage: '100% доски',
+                formula: 'Ровно 3 шага в любом направлении (прямо, по диагонали или в комбинации).',
+                special: 'Захват вражеского Вождя = ПОБЕДА. Гибель от младшей фигуры = НИЧЬЯ (в фикс-режиме выбывает).',
+                lore: 'Верховный правитель (Джед/Джеддак). Самая высокая фигура комплекта с диадемой из 10 камней, плащом и длинным мечом.',
+                aiValue: 100, duelBonus: 3,
+                promptBase: 'Heroic Martian warlord Chief from Barsoom, [ARMY COLOR], standing tall in commanding posture, wearing an ornate metallic diadem crown set with ten glowing precious jewels, intricate leather and metal Barsoomian battle harness with embossed royal medallion, flowing dark cape, gripping a gleaming Martian longsword, classical planetary romance oil painting style inspired by Michael Whelan and J. Allen St. John, dramatic Martian dusk sky with two moons in background, rich jewel-like colors, sharp focus --ar 2:3'
+            },
+            princess: {
+                id: 'princess', nameRu: 'Принцесса', nameEn: 'Princess',
+                count: 1, startPos: 'f1 / e10', symbol: '⬡⬡⬡★',
+                insignia: 'Диадема с 1 крупным камнем', steps: 3, jump: true,
+                reachCenter: 48, cazaux: null, endgameCat: 'Не уч.', coverage: '100% доски',
+                formula: 'Ровно 3 шага в любом направлении/комбинации с перепрыгиванием.',
+                special: 'Не рубит. Не заканчивает ход на битом поле. Раз за партию — «Бегство» на любую свободную безопасную клетку.',
+                lore: 'Царственная особа и главная ставка партии (Тара из Гелиума). Единственная невооружённая фигура в ювелирной сбруе и шёлковых драпировках.',
+                aiValue: 1000, duelBonus: 0,
+                promptBase: 'Regal Martian Princess of Barsoom, [ARMY COLOR], proud graceful noblewoman, wearing a delicate metallic circlet diadem with a single brilliant central gemstone on her forehead, ornate Barsoomian jeweled filigree harness with flowing translucent orange and black silk drapes, unarmed with poised expressive hands, standing on a checkered black and orange marble terrace of a Martian palace, classical sword and planet fantasy illustration style inspired by Michael Whelan, luminous warm lighting, intricate jewelry detail --ar 2:3'
+            },
+            flier: {
+                id: 'flier', nameRu: 'Летун', nameEn: 'Flier / Odwar',
+                count: 2, startPos: 'd1, g1 / d10, g10', symbol: '○○○★',
+                insignia: 'Трёхлопастной пропеллер (в Манаторе — 5 перьев)', steps: 3, jump: true,
+                reachCenter: 16, cazaux: 9.5, endgameCat: 'Блок ничьей', coverage: '1/2 доски (прыжки)',
+                formula: 'Ровно 3 шага по диагонали в любой комбинации. Перепрыгивает фигуры.',
+                special: 'Остаётся на клетках исходного цвета, но благодаря прыжкам является сильнейшей ударной фигурой.',
+                lore: 'Элитный офицер воздушного флота Гелиума (в Манаторе — генерал Одвар с 5 перьями). Поза стремительного прыжка с коротким мечом.',
+                aiValue: 9.5, duelBonus: 2,
+                promptBase: 'Elite Martian airship officer Flier of Barsoom, [ARMY COLOR], dynamic leaping warrior pose, prominently displaying a metallic three-bladed aircraft propeller crest mounted on his ornate winged helmet and chest insignia, sculpted leather flight harness with brass buckles, billowing wind-swept cloak, wielding a curved Martian short-sword, dramatic low-angle composition against crimson Martian clouds and distant ancient spires, classic planetary romance painting style inspired by Frank Frazetta and Michael Whelan --ar 2:3'
+            },
+            dwar: {
+                id: 'dwar', nameRu: 'Двар', nameEn: 'Dwar',
+                count: 2, startPos: 'c1, h1 / c10, h10', symbol: '———',
+                insignia: '3 вертикальных пера', steps: 3, jump: false,
+                reachCenter: 16, cazaux: 4.9, endgameCat: 'Кат. 4', coverage: '100% доски',
+                formula: 'Ровно 3 шага по прямой (ортогонально) в любой комбинации.',
+                special: 'Меняет цвет клетки на каждом ходе (доступна вся доска). Пробивной боец центра.',
+                lore: 'Барсумский капитан (командир 100 воинов). Массивный устойчивый силуэт с тяжёлым мечом, круглым щитом и тремя перьями.',
+                aiValue: 4.9, duelBonus: 2,
+                promptBase: 'Veteran Martian Captain Dwar of Barsoom, [ARMY COLOR], broad-shouldered seasoned commander in sturdy forward combat stance, wearing an open bronze war-band adorned with exactly three tall upright feathers, reinforced leather and metal harness with rank medallions, gripping a heavy Martian broadsword and embossed round metal shield, weathered stone arena floor in background, gritty heroic sword-and-planet painting inspired by Frank Frazetta, dramatic chiaroscuro lighting --ar 2:3'
+            },
+            padwar: {
+                id: 'padwar', nameRu: 'Падвар', nameEn: 'Padwar',
+                count: 2, startPos: 'b1, i1 / b10, i10', symbol: '○○',
+                insignia: '2 пера (V-образно)', steps: 2, jump: false,
+                reachCenter: 8, cazaux: 1.7, endgameCat: 'Кат. 2', coverage: '1/4 доски',
+                formula: 'Ровно 2 шага по диагонали в любой комбинации.',
+                special: 'Жёстко заперт на 1/4 доски (25 клеток из 100). Нельзя сделать 1 шаг.',
+                lore: 'Марсианский лейтенант. Стройный дуэлянт с парой скрещённых клинков и двумя перьями, разведёнными V-образно.',
+                aiValue: 1.7, duelBonus: 1,
+                promptBase: 'Agile Martian Lieutenant Padwar of Barsoom, [ARMY COLOR], lean athletic fencer in sleek diagonal lunging stance, wearing a finely crafted metal brow-band with exactly two sweeping feathers angled in a V-shape, streamlined leather officer harness with ornate belt clasp, dual-wielding a Martian longsword and parrying dagger crossed diagonally, ancient Barsoomian colonnade in background, crisp classic sci-fi fantasy art style inspired by J. Allen St. John and Roy Krenkel --ar 2:3'
+            },
+            warrior: {
+                id: 'warrior', nameRu: 'Воин', nameEn: 'Warrior',
+                count: 2, startPos: 'a1, j1 / a10, j10', symbol: '——',
+                insignia: '2 пера (параллельно)', steps: 2, jump: false,
+                reachCenter: 8, cazaux: 1.9, endgameCat: 'Кат. 2', coverage: '1/2 доски',
+                formula: 'Ровно 2 шага по прямой (ортогонально) в любой комбинации.',
+                special: 'Ограничен 1/2 доски (клетки своего цвета). Нельзя сделать 1 шаг.',
+                lore: 'Регулярный линейный пехотинец. Квадратная монументальная поза с вертикальным копьём, щитом и двумя параллельными перьями.',
+                aiValue: 1.9, duelBonus: 1,
+                promptBase: 'Stalwart Martian Warrior of Barsoom, [ARMY COLOR], muscular disciplined infantryman standing squarely upright, wearing a sculpted headband with exactly two parallel vertical feathers, rugged leather harness with brass studs, holding an upright Martian spear and metallic combat shield braced to the front, ochre desert citadel walls behind him, classic heroic planetary romance illustration inspired by J. Allen St. John, strong clean silhouette --ar 2:3'
+            },
+            thoat: {
+                id: 'thoat', nameRu: 'Тоат', nameEn: 'Thoat',
+                count: 2, startPos: 'a2, j2 / a9, j9', symbol: '—○',
+                insignia: 'Всадник с 2 перьями', steps: 2, jump: false,
+                reachCenter: 12, cazaux: 5.6, endgameCat: 'Кат. 3', coverage: '100% доски',
+                formula: 'Ровно 2 шага: сначала 1 прямой, затем 1 диагональный (8 конских + 4 смежных).',
+                special: 'Меняет цвет на каждом ходе. В базовых правилах не прыгает; в опции Главы 2 — прыгает.',
+                lore: 'Тяжёлая кавалерия на восьминогом безволосом скакуне без копыт, с мягкими жёлтыми подушечками ступней и широким плоским хвостом.',
+                aiValue: 5.6, duelBonus: 2,
+                promptBase: 'Barsoomian cavalryman mounted on a Martian Thoat, [ARMY COLOR] rider wearing ornate ceremonial panoply and exactly two upright feathers on his brow-band, holding a long angled war lance, riding a sleek hairless glossy dark slate-gray eight-legged horse-like alien steed (four powerful legs on each side, zero hooves, large yellow padded nailless feet, pale white belly, wide flat paddle-shaped tail broader at the tip, hornless equine head), standing ready on a colossal black-and-orange checkered arena stone, detailed classic sci-fi art inspired by J. Allen St. John and Michael Whelan --ar 2:3'
+            },
+            panthan: {
+                id: 'panthan', nameRu: 'Пантан', nameEn: 'Panthan',
+                count: 8, startPos: 'b2–i2 / b9–i9', symbol: '▲',
+                insignia: '1 вертикальное перо', steps: 1, jump: false,
+                reachCenter: 5, cazaux: 2.0, endgameCat: 'Кат. 1', coverage: '100% вперёд',
+                formula: '1 шаг вперёд, вбок или по диагонали вперёд (5 направлений).',
+                special: 'Никогда не ходит назад и не превращается на последнем ряду. Ценнее Воина и Падвара!',
+                lore: 'Безземельный марсианский наёмник передней шеренги. Компактный боец с одним пером, коротким мечом и кинжалом.',
+                aiValue: 2.0, duelBonus: 0,
+                promptBase: 'Battle-scarred Martian mercenary Panthan of Barsoom, [ARMY COLOR], compact fierce front-line swordsman leaning aggressively forward, wearing a simple worn leather headband holding a single upright feather, utilitarian weathered leather harness without noble ornaments, gripping a notched short-sword and combat dagger, dusty Martian arena backdrop, dramatic gritty sword-and-planet painting inspired by Frank Frazetta, high contrast --ar 2:3'
+            }
+        };
+
+        const PIECE_ORDER = ['chief', 'princess', 'flier', 'dwar', 'thoat', 'warrior', 'padwar', 'panthan'];
+
+        const BARSOOM_BOOKS = [
+            { num: 1, ru: 'Принцесса Марса (Дочь тысячи джеддаков)', en: 'A Princess of Mars', mag: 'Февр.–июль 1912', book: 'Окт. 1917', hero: 'Джон Картер (от 1-го лица)' },
+            { num: 2, ru: 'Боги Марса', en: 'The Gods of Mars', mag: 'Янв.–май 1913', book: 'Сент. 1918', hero: 'Джон Картер (от 1-го лица)' },
+            { num: 3, ru: 'Владыка Марса', en: 'The Warlord of Mars', mag: 'Дек. 1913–март 1914', book: 'Сент. 1919', hero: 'Джон Картер (от 1-го лица)' },
+            { num: 4, ru: 'Тувия, дева Марса', en: 'Thuvia, Maid of Mars', mag: 'Апр. 1916', book: 'Окт. 1920', hero: 'Карторис и Тувия' },
+            { num: 5, ru: 'Марсианские шахматы', en: 'The Chessmen of Mars', mag: 'Февр.–март 1922', book: '29 нояб. 1922', hero: 'Тара из Гелиума и Гахан из Гатола' },
+            { num: 6, ru: 'Великий ум Марса', en: 'The Master Mind of Mars', mag: 'Июль 1927', book: 'Март 1928', hero: 'Улисс Пакстон' },
+            { num: 7, ru: 'Великий воин Марса', en: 'A Fighting Man of Mars', mag: 'Апр.–сент. 1930', book: 'Май 1931', hero: 'Тан Хадрон' },
+            { num: 8, ru: 'Мечи Марса', en: 'Swords of Mars', mag: 'Нояб. 1934–апр. 1935', book: 'Февр. 1936', hero: 'Джон Картер' },
+            { num: 9, ru: 'Искусственные люди Марса', en: 'Synthetic Men of Mars', mag: 'Янв.–февр. 1939', book: 'Март 1940', hero: 'Вор Дай' },
+            { num: 10, ru: 'Ллана из Гатола', en: 'Llana of Gathol', mag: 'Март–окт. 1941', book: 'Март 1948', hero: 'Джон Картер (4 повести)' },
+            { num: 11, ru: 'Джон Картер — марсианин', en: 'John Carter of Mars', mag: '1941 и 1943', book: 'Июль 1964', hero: 'Сборник из 2 повестей' }
+        ];
+
+        const ARTISTS = [
+            { name: 'П. Дж. Монахан', year: '1922', pub: 'Argosy All-Story Weekly', desc: 'Обложка первой журнальной публикации. Острый приключенческий динамизм и лаконичные pulp-силуэты 1920-х.' },
+            { name: 'Дж. Аллен Сент-Джон', year: '1922', pub: 'A. C. McClurg (1-е издание)', desc: 'Суперобложка, 8 сепийных вклеек и схема доски. Первоисточник канона Барсума и анатомии восьминогих тоатов.' },
+            { name: 'Рой Г. Кренкель', year: '1962', pub: 'Ace Paperback F-170', desc: 'Тонкая штриховая графика с ощущением «археологической древности» — идеал для ч/б орнаментов буклета и рамок карт.' },
+            { name: 'Роберт К. Эббетт', year: '1963', pub: 'Ballantine Books', desc: 'Редкая прямая композиция чёрно-оранжевой гладиаторской арены Манатора — сильный референс для обложки.' },
+            { name: 'Фрэнк Фразетта', year: '1972', pub: 'Doubleday SFBC', desc: 'Панорамная суперобложка и 6 ч/б иллюстраций (схватка Гахана и У-Дора). Эталон телесной мощи и светотени.' },
+            { name: 'Джино Д\'Акилле и Джо Джуско', year: '1973', pub: 'Ballantine / Галерея', desc: 'Насыщенная реалистическая живопись (полотно «Jetan Battle») с глубокой проработкой сбруи и металла.' },
+            { name: 'Майкл Уэлан', year: '1979', pub: 'Del Rey / Ballantine', desc: 'Картина Whelan Jetan Field Art. Точнейшее следование деталям Берроуза и палитра «драгоценных камней».' }
+        ];
+
+        const DISPUTES = [
+            { node: 'Ход Воина', src: 'Журнал и Приложение: 2 шага прямо. Книжная Глава 2: добавлено «or diagonally».', views: 'Смит: вариант. Экман и Хэндскомб: опечатка набора, строго 2 прямо.', rec: 'Строго 2 ортогональных шага; историю опечатки вынести в сноску.' },
+            { node: 'Прыжки Тоата', src: 'Глава 2 упоминает прыжок; Приложение прыжок не указывает.', views: 'Экман: без прыжка (прямо → диагональ). Хэндскомб: прыгающая кавалерия.', rec: 'В базе — без прыжка; «Прыгающий Тоат» оформить как официальную опцию.' },
+            { node: 'CHAINED vs FREE', src: 'Указано «2 spaces», «3 spaces» без явного запрета на более короткий ход.', views: 'Смит: FREE (1..N). Экман: строго CHAINED (подтверждено Гл. 17).', rec: 'Однозначно CHAINED (ровно N шагов) — основа самобытной геометрии.' },
+            { node: 'Отступление Пантана', src: 'Текст: «вперёд, вбок или по диагонали, но не назад».', views: 'FREE: допускает диагонали назад. Экман: только 5 клеток вперёд и вбок.', rec: 'Только 5 направлений вперёд и вбок, без отступления назад.' },
+            { node: 'Симметрия расстановки', src: 'Приложение: «слева направо» (диаметральная). Глава 17: Вождь против Вождя.', views: 'Jetan.org: диаметральная (e1 ↔ e10). Манатор: зеркальная.', rec: 'Классика — диаметральная; «Режим Манатора» — зеркальная.' },
+            { node: 'Прыжки Одвара', src: 'В Манаторе фигура Летуна носит древнее имя Одвар.', views: 'Смит (2001): не прыгает. Экман (2019): по Гл. 17 прыгает как Летун.', rec: 'Летун и Одвар механически тождественны (отличие лишь в имени и 5 перьях).' },
+            { node: 'Храбрая Принцесса и Бегство', src: 'Приложение: «ход на 10 клеток (escape)» и «не ходить на битое поле».', views: 'Смит: FRIGHTENED. Экман: BRAVE, перенос на любую свободную безопасную клетку.', rec: '«Храбрая» Принцесса и «Бегство» на любую свободную безопасную клетку.' },
+            { node: 'Буйный Вождь и ничьи', src: 'Взятие Вождя не-Вождём немедленно фиксирует ничью.', views: 'Критики: злоупотребление ничьей. Партия Голлона (1968): рейд оголяет Принцессу.', rec: 'В базе оставить канон; для турниров приложить фикс «Удаление Вождя».' }
+        ];
+
+        const ARMY_PROMPTS = {
+            'black': 'Black Martian First Born warrior, polished ebony skin, obsidian and silver harness',
+            'orange': 'Yellow Martian Okar warrior, golden-ochre skin, bristling black beard, burnt orange and antique gold harness with black-and-yellow striped orluk fur trim',
+            'manator-black': 'Red Martian warrior of Manator, copper-bronze skin, jet-black and dark steel harness',
+            'manator-orange': 'Red Martian warrior of Manator, copper-bronze skin, vibrant burnt orange and gold harness'
+        };
+
+        const SCULPT_SUFFIX = ', 3D collectible chess miniature sculpt on circular carved Martian stone plinth base, clean neutral white background, studio turntable lighting, sharp readable silhouette, high detail resin model';
+
+        /* ==========================================================================
+           3. EXACT CHAINED DFS ENGINE
+           ========================================================================== */
+        const ORTHO_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        const DIAG_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+        const ALL_DIRS = [...ORTHO_DIRS, ...DIAG_DIRS];
+
+        function coordToName(r, c) {
+            return String.fromCharCode(97 + c) + (10 - r);
+        }
+
+        function isInside(r, c) {
+            return r >= 0 && r < 10 && c >= 0 && c < 10;
+        }
+
+        function getPieceDisplayName(type, isManator = false) {
+            if (type === 'flier' && isManator) return 'Одвар';
+            return PIECES[type].nameRu;
+        }
+
+        function computeLegalMovesDFS(pieceType, r, c, color, board = null, opts = {}) {
+            const results = new Map();
+            const forward = color === 'black' ? -1 : 1;
+            const canJump = pieceType === 'flier' || pieceType === 'princess' || (pieceType === 'thoat' && !!opts.thoatJump);
+
+            if (pieceType === 'panthan') {
+                const dirs = [[forward, 0], [0, -1], [0, 1], [forward, -1], [forward, 1]];
+                for (const [dr, dc] of dirs) {
+                    const nr = r + dr, nc = c + dc;
+                    if (!isInside(nr, nc)) continue;
+                    if (board) {
+                        const occ = board[nr][nc];
+                        if (occ && occ.color === color) continue;
+                    }
+                    results.set(`${nr},${nc}`, [[nr, nc]]);
+                }
+                return results;
+            }
+
+            let stepDirs = [];
+            if (pieceType === 'chief' || pieceType === 'princess') stepDirs = [ALL_DIRS, ALL_DIRS, ALL_DIRS];
+            else if (pieceType === 'flier') stepDirs = [DIAG_DIRS, DIAG_DIRS, DIAG_DIRS];
+            else if (pieceType === 'dwar') stepDirs = [ORTHO_DIRS, ORTHO_DIRS, ORTHO_DIRS];
+            else if (pieceType === 'padwar') stepDirs = [DIAG_DIRS, DIAG_DIRS];
+            else if (pieceType === 'warrior') stepDirs = [ORTHO_DIRS, ORTHO_DIRS];
+            else if (pieceType === 'thoat') stepDirs = [ORTHO_DIRS, DIAG_DIRS];
+
+            const maxSteps = stepDirs.length;
+            const visited = new Set([`${r},${c}`]);
+
+            function dfs(cr, cc, stepIdx, path) {
+                const dirs = stepDirs[stepIdx];
+                const isLast = stepIdx === maxSteps - 1;
+                for (const [dr, dc] of dirs) {
+                    const nr = cr + dr, nc = cc + dc;
+                    if (!isInside(nr, nc)) continue;
+                    const key = `${nr},${nc}`;
+                    if (visited.has(key)) continue;
+
+                    if (board) {
+                        const occ = board[nr][nc];
+                        if (!isLast) {
+                            if (occ && !canJump) continue;
+                        } else if (occ) {
+                            if (occ.color === color) continue;
+                            if (pieceType === 'princess') continue;
+                        }
+                    }
+
+                    if (isLast) {
+                        if (!results.has(key)) results.set(key, [...path, [nr, nc]]);
+                    } else {
+                        visited.add(key);
+                        path.push([nr, nc]);
+                        dfs(nr, nc, stepIdx + 1, path);
+                        path.pop();
+                        visited.delete(key);
+                    }
+                }
+            }
+            dfs(r, c, 0, []);
+            return results;
+        }
+
+        function isSquareAttackedBy(board, targetR, targetC, attackerColor, opts = {}) {
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    const p = board[r][c];
+                    if (!p || p.color !== attackerColor || p.type === 'princess') continue;
+                    const moves = computeLegalMovesDFS(p.type, r, c, attackerColor, board, opts);
+                    if (moves.has(`${targetR},${targetC}`)) return true;
+                }
+            }
+            return false;
+        }
+
+        function createInitialBoard(symmetry = 'diametral') {
+            const b = Array.from({ length: 10 }, () => Array(10).fill(null));
+            const backBlack = ['warrior', 'padwar', 'dwar', 'flier', 'chief', 'princess', 'flier', 'dwar', 'padwar', 'warrior'];
+            const backOrange = symmetry === 'diametral' ? [...backBlack].reverse() : [...backBlack];
+
+            for (let c = 0; c < 10; c++) {
+                b[9][c] = { type: backBlack[c], color: 'black' };
+                b[8][c] = { type: (c === 0 || c === 9) ? 'thoat' : 'panthan', color: 'black' };
+                b[0][c] = { type: backOrange[c], color: 'orange' };
+                b[1][c] = { type: (c === 0 || c === 9) ? 'thoat' : 'panthan', color: 'orange' };
+            }
+            return b;
+        }
+
+        /* ==========================================================================
+           4. BOARD RENDERING & PIECE PLAQUES
+           ========================================================================== */
+        let activeBoardTab = 'setup';
+        let showPlaques = true;
+        let setupSymmetry = 'diametral';
+        let setupSelectedSq = '9,4'; // Default highlight Chief on e1
+
+        let mapPiece = 'thoat';
+        let mapPos = { r: 5, c: 4 }; // e5
+        let mapHoveredTarget = null;
+        let mapLockedTarget = null;
+
+        let playState = {
+            board: createInitialBoard('diametral'),
+            turn: 'black',
+            selected: null,
+            legalMoves: new Map(),
+            escapeMode: false,
+            escapeUsed: { black: false, orange: false },
+            captured: { black: [], orange: [] },
+            history: [],
+            logs: ['Партия готова. Выберите чёрную фигуру для первого хода.'],
+            endgameCounter: 0,
+            gameOver: false,
+            winnerText: ''
+        };
+
+        function createBoardPieceElement(type, color, isManator = false) {
+            const wrap = document.createElement('div');
+            wrap.className = 'piece-wrapper relative w-full h-full flex flex-col items-center justify-center p-0.5 select-none';
+            const label = getPieceDisplayName(type, isManator);
+            const isBlack = color === 'black';
+
+            wrap.innerHTML = `
+                <div class="${showPlaques ? 'w-[86%] h-[78%] -mt-1' : 'w-[92%] h-[92%]'} flex items-center justify-center">
+                    ${renderPieceSVG(type, color, { manator: isManator })}
+                </div>
+                ${showPlaques ? `
+                    <span class="piece-plaque absolute bottom-0.5 left-1/2 -translate-x-1/2 px-1 py-[1px] rounded font-semibold shadow-sm border ${
+                        isBlack
+                            ? 'bg-[#0f172a]/95 text-amber-100 border-[#c48f3d]/80'
+                            : 'bg-[#fff7ed]/95 text-[#7c2d12] border-[#d96b1f]'
+                    }">${label}</span>
+                ` : ''}
+            `;
+            wrap.title = `${label} (${isBlack ? 'Чёрные' : 'Оранжевые'})`;
+            return wrap;
+        }
+
+        function switchBoardTab(tab) {
+            activeBoardTab = tab;
+            ['setup', 'map', 'play'].forEach(t => {
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const panel = document.getElementById(`panel-${t}`);
+                if (t === tab) {
+                    btn.className = 'board-tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-semibold transition bg-[#d96b1f] text-white shadow';
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = 'board-tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-semibold transition text-slate-300 hover:text-white';
+                    panel.classList.add('hidden');
+                }
+            });
+
+            const statusEl = document.getElementById('board-top-status');
+            if (tab === 'setup') statusEl.textContent = 'Режим: Расстановка армий';
+            if (tab === 'map') statusEl.textContent = 'Режим: Инспектор ходов (DFS)';
+            if (tab === 'play') statusEl.textContent = 'Режим: Партия в Джетан';
+
+            renderBoard();
+        }
+
+        function setSetupSymmetry(sym) {
+            setupSymmetry = sym;
+            const dBtn = document.getElementById('setup-sym-diametral');
+            const mBtn = document.getElementById('setup-sym-mirror');
+            if (sym === 'diametral') {
+                dBtn.className = 'p-2.5 rounded-xl border-2 border-[#d96b1f] bg-orange-50 text-[#161d29] text-xs text-left transition';
+                mBtn.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs text-left transition hover:bg-slate-100';
+            } else {
+                mBtn.className = 'p-2.5 rounded-xl border-2 border-[#d96b1f] bg-orange-50 text-[#161d29] text-xs text-left transition';
+                dBtn.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs text-left transition hover:bg-slate-100';
+            }
+            showSetupPieceDetail('chief', 'black', 9, 4);
+            renderBoard();
+        }
+
+        function showSetupPieceDetail(type, color, r, c) {
+            const p = PIECES[type];
+            const isManator = setupSymmetry === 'mirror';
+            const displayName = getPieceDisplayName(type, isManator);
+            document.getElementById('setup-piece-detail').innerHTML = `
+                <div class="flex items-center justify-between border-b border-[#c48f3d]/25 pb-2">
+                    <div>
+                        <div class="font-serif font-bold text-xl text-[#161d29]">${displayName} (${p.nameEn})</div>
+                        <div class="text-[11px] text-[#d96b1f] font-semibold">Клетка ${coordToName(r, c)} • Инсигния: ${p.insignia}</div>
+                    </div>
+                    <span class="px-2 py-1 rounded-lg bg-[#161d29] text-amber-300 font-mono text-xs font-bold">${p.symbol}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-xl bg-[#d96b1f]/20 border border-[#c48f3d]/30 p-2 flex flex-col items-center">
+                        <div class="w-20 h-20">${renderPieceSVG(type, 'black', { manator: isManator })}</div>
+                        <span class="text-[10px] font-bold text-slate-700 mt-1">Чёрная армия (Юг)</span>
+                    </div>
+                    <div class="rounded-xl bg-[#161d29]/90 border border-[#c48f3d]/30 p-2 flex flex-col items-center">
+                        <div class="w-20 h-20">${renderPieceSVG(type, 'orange', { manator: isManator })}</div>
+                        <span class="text-[10px] font-bold text-amber-200 mt-1">Оранжевая армия (Север)</span>
+                    </div>
+                </div>
+                <div class="text-xs text-slate-700 space-y-1">
+                    <div><strong>Формула хода:</strong> ${p.formula}</div>
+                    <div class="text-slate-600">${p.lore}</div>
+                </div>
+            `;
+        }
+
+        function renderMapChips() {
+            const isOdwar = document.getElementById('map-odwar-mode')?.checked;
+            document.getElementById('map-piece-chips').innerHTML = PIECE_ORDER.map(id => {
+                const p = PIECES[id];
+                const active = id === mapPiece;
+                const label = getPieceDisplayName(id, isOdwar);
+                return `
+                    <button onclick="selectMapPiece('${id}')" class="flex items-center gap-2 p-2 rounded-xl border text-left transition ${
+                        active
+                            ? 'bg-[#161d29] text-amber-200 border-[#c48f3d] shadow-md'
+                            : 'bg-slate-50 hover:bg-amber-50 text-slate-800 border-slate-200'
+                    }">
+                        <div class="w-9 h-9 shrink-0">${renderPieceSVG(id, active ? 'orange' : 'black', { manator: isOdwar })}</div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-bold truncate">${label}</div>
+                            <div class="text-[10px] opacity-75">${p.steps} ш. • ${p.reachCenter} кл.</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectMapPiece(id) {
+            mapPiece = id;
+            mapHoveredTarget = null;
+            mapLockedTarget = null;
+            document.getElementById('map-thoat-jump-wrap').classList.toggle('hidden', id !== 'thoat');
+            document.getElementById('map-odwar-wrap').classList.toggle('hidden', id !== 'flier');
+            renderMapChips();
+            updateMapInfo();
+            renderBoard();
+        }
+
+        function updateMapInfo() {
+            const p = PIECES[mapPiece];
+            const thoatJump = document.getElementById('map-thoat-jump').checked;
+            const isOdwar = document.getElementById('map-odwar-mode').checked;
+            const moves = computeLegalMovesDFS(mapPiece, mapPos.r, mapPos.c, 'black', null, { thoatJump });
+            const label = getPieceDisplayName(mapPiece, isOdwar);
+
+            document.getElementById('map-pos-badge').textContent = coordToName(mapPos.r, mapPos.c);
+            document.getElementById('map-piece-info').innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="w-16 h-16 shrink-0 rounded-xl bg-[#d96b1f]/20 border border-[#c48f3d]/30 p-1">
+                        ${renderPieceSVG(mapPiece, 'black', { manator: isOdwar })}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <div class="font-serif font-bold text-xl text-[#161d29]">${label}</div>
+                            <span class="px-2 py-0.5 rounded bg-[#161d29] text-amber-300 font-mono text-xs font-bold">${p.symbol}</span>
+                        </div>
+                        <div class="text-[11px] text-[#d96b1f] font-semibold">${p.insignia}</div>
+                        <div class="text-[11px] text-slate-600 mt-0.5">Доступно: <strong>${moves.size} кл.</strong> • Прыжок: <strong>${p.jump || (mapPiece === 'thoat' && thoatJump) ? 'Да' : 'Нет'}</strong></div>
+                    </div>
+                </div>
+                <div class="text-slate-700 leading-relaxed pt-1 border-t border-[#c48f3d]/20">
+                    <strong>Правило:</strong> ${p.formula}
+                </div>
+            `;
+        }
+
+        function drawPathOverlay(startPos, path) {
+            const svg = document.getElementById('board-path-overlay');
+            if (!path || path.length === 0) {
+                svg.innerHTML = '';
+                return;
+            }
+            const pts = [[startPos.r, startPos.c], ...path].map(([r, c]) => [c * 100 + 50, r * 100 + 50]);
+            const poly = pts.map(([x, y]) => `${x},${y}`).join(' ');
+            const circles = pts.slice(1).map(([x, y], i) => `
+                <circle cx="${x}" cy="${y}" r="18" fill="#fbbf24" stroke="#161d29" stroke-width="5"/>
+                <text x="${x}" y="${y + 6}" text-anchor="middle" font-size="22" font-weight="800" fill="#161d29" font-family="Inter, sans-serif">${i + 1}</text>
+            `).join('');
+
+            svg.innerHTML = `
+                <polyline points="${poly}" fill="none" stroke="#161d29" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+                <polyline points="${poly}" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                ${circles}
+            `;
+        }
+
+        function renderBoard() {
+            const container = document.getElementById('jetan-board');
+            container.innerHTML = '';
+            document.getElementById('board-path-overlay').innerHTML = '';
+
+            let boardData = null;
+            let mapMoves = null;
+            let activePath = null;
+            const playManator = document.getElementById('play-opt-manator')?.checked;
+            const mapOdwar = document.getElementById('map-odwar-mode')?.checked;
+
+            if (activeBoardTab === 'setup') {
+                boardData = createInitialBoard(setupSymmetry);
+            } else if (activeBoardTab === 'map') {
+                const thoatJump = document.getElementById('map-thoat-jump').checked;
+                mapMoves = computeLegalMovesDFS(mapPiece, mapPos.r, mapPos.c, 'black', null, { thoatJump });
+                const targetKey = mapHoveredTarget || mapLockedTarget;
+                if (targetKey && mapMoves.has(targetKey)) {
+                    activePath = mapMoves.get(targetKey);
+                    drawPathOverlay(mapPos, activePath);
+                }
+            } else if (activeBoardTab === 'play') {
+                boardData = playState.board;
+            }
+
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    // j1 (r=9, c=9) => 18 (even) => ORANGE
+                    const isOrange = (r + c) % 2 === 0;
+                    const cell = document.createElement('div');
+                    cell.className = `jetan-cell relative flex items-center justify-center cursor-pointer transition-colors ${
+                        isOrange ? 'bg-[#d96b1f]' : 'bg-[#1c2331]'
+                    }`;
+                    const key = `${r},${c}`;
+
+                    if (activeBoardTab === 'setup') {
+                        const p = boardData[r][c];
+                        if (setupSelectedSq === key) {
+                            cell.classList.add('ring-2', 'ring-inset', 'ring-amber-300', 'bg-amber-400/35');
+                        }
+                        if (p) {
+                            cell.appendChild(createBoardPieceElement(p.type, p.color, setupSymmetry === 'mirror'));
+                        }
+                        cell.onclick = () => {
+                            setupSelectedSq = key;
+                            if (p) showSetupPieceDetail(p.type, p.color, r, c);
+                            renderBoard();
+                        };
+                    }
+
+                    if (activeBoardTab === 'map') {
+                        const isCenter = r === mapPos.r && c === mapPos.c;
+                        const isTarget = mapMoves.has(key);
+
+                        if (!isCenter) {
+                            if (mapPiece === 'padwar' && ((r + c) % 2 !== (mapPos.r + mapPos.c) % 2 || r % 2 !== mapPos.r % 2)) {
+                                cell.classList.add('opacity-25');
+                            } else if ((mapPiece === 'warrior' || mapPiece === 'flier') && (r + c) % 2 !== (mapPos.r + mapPos.c) % 2) {
+                                cell.classList.add('opacity-30');
+                            }
+                        }
+
+                        if (isCenter) {
+                            cell.classList.add('ring-2', 'ring-inset', 'ring-emerald-300');
+                            cell.appendChild(createBoardPieceElement(mapPiece, 'black', mapOdwar));
+                        } else if (isTarget) {
+                            const dot = document.createElement('div');
+                            dot.className = 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-sky-400/90 border-2 border-white shadow-md flex items-center justify-center';
+                            cell.appendChild(dot);
+                        }
+
+                        cell.onmouseenter = () => {
+                            if (isTarget) {
+                                mapHoveredTarget = key;
+                                const chain = [coordToName(mapPos.r, mapPos.c), ...mapMoves.get(key).map(([pr, pc]) => coordToName(pr, pc))];
+                                document.getElementById('map-path-text').innerHTML = `<strong class="text-amber-300">Маршрут (${mapMoves.get(key).length} ш.):</strong> ${chain.join(' → ')}`;
+                                drawPathOverlay(mapPos, mapMoves.get(key));
+                            }
+                        };
+                        cell.onmouseleave = () => {
+                            if (mapHoveredTarget === key) {
+                                mapHoveredTarget = null;
+                                if (mapLockedTarget && mapMoves.has(mapLockedTarget)) {
+                                    drawPathOverlay(mapPos, mapMoves.get(mapLockedTarget));
+                                } else {
+                                    drawPathOverlay(mapPos, null);
+                                }
+                            }
+                        };
+                        cell.onclick = () => {
+                            if (isTarget) {
+                                mapLockedTarget = mapLockedTarget === key ? null : key;
+                                renderBoard();
+                            } else if (!isCenter) {
+                                mapPos = { r, c };
+                                mapHoveredTarget = null;
+                                mapLockedTarget = null;
+                                updateMapInfo();
+                                renderBoard();
+                            }
+                        };
+                    }
+
+                    if (activeBoardTab === 'play') {
+                        const p = boardData[r][c];
+                        const isSelected = playState.selected && playState.selected.r === r && playState.selected.c === c;
+                        const isLegalTarget = playState.legalMoves.has(key);
+
+                        if (isSelected) {
+                            cell.classList.add('ring-2', 'ring-inset', 'ring-amber-300', 'bg-amber-400/40');
+                        }
+                        if (isLegalTarget) {
+                            const marker = document.createElement('div');
+                            marker.className = p
+                                ? 'absolute inset-0.5 rounded-lg border-2 border-red-400 bg-red-500/35 pointer-events-none z-10'
+                                : 'w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-emerald-400 border-2 border-white shadow pointer-events-none z-10';
+                            cell.appendChild(marker);
+                        }
+                        if (p) {
+                            cell.appendChild(createBoardPieceElement(p.type, p.color, playManator));
+                        }
+                        cell.onclick = () => handlePlayCellClick(r, c);
+                    }
+
+                    container.appendChild(cell);
+                }
+            }
+        }
+
+        /* ==========================================================================
+           5. PLAYABLE JETAN LOGIC, MANATOR D6 DUEL & 3-LEVEL AI
+           ========================================================================== */
+        function getPlayOpts() {
+            return {
+                thoatJump: document.getElementById('play-opt-thoat-jump').checked,
+                removeChief: document.getElementById('play-opt-remove-chief').checked,
+                manator: document.getElementById('play-opt-manator').checked
+            };
+        }
+
+        function startNewGame() {
+            const opts = getPlayOpts();
+            if (opts.manator) {
+                document.getElementById('play-sym-select').value = 'mirror';
+            }
+            const sym = document.getElementById('play-sym-select').value;
+            playState = {
+                board: createInitialBoard(sym),
+                turn: 'black',
+                selected: null,
+                legalMoves: new Map(),
+                escapeMode: false,
+                escapeUsed: { black: false, orange: false },
+                captured: { black: [], orange: [] },
+                history: [],
+                logs: ['Новая партия начата. Первыми ходят Чёрные.'],
+                endgameCounter: 0,
+                gameOver: false,
+                winnerText: ''
+            };
+            updatePlayUI();
+            renderBoard();
+        }
+
+        function getFilteredLegalMovesForPlay(r, c) {
+            const p = playState.board[r][c];
+            if (!p) return new Map();
+            const opts = getPlayOpts();
+            const rawMoves = computeLegalMovesDFS(p.type, r, c, p.color, playState.board, opts);
+            const enemy = p.color === 'black' ? 'orange' : 'black';
+
+            if (p.type === 'princess') {
+                const safeMoves = new Map();
+                for (const [k, path] of rawMoves.entries()) {
+                    const [nr, nc] = k.split(',').map(Number);
+                    const clone = playState.board.map(row => row.slice());
+                    clone[nr][nc] = p;
+                    clone[r][c] = null;
+                    if (!isSquareAttackedBy(clone, nr, nc, enemy, opts)) {
+                        safeMoves.set(k, path);
+                    }
+                }
+                return safeMoves;
+            }
+            return rawMoves;
+        }
+
+        function triggerPrincessEscape() {
+            if (playState.gameOver) return;
+            const color = playState.turn;
+            if (playState.escapeUsed[color]) {
+                showToast('Бегство Принцессы уже использовано.');
+                return;
+            }
+            let pr = -1, pc = -1;
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    const cell = playState.board[r][c];
+                    if (cell && cell.color === color && cell.type === 'princess') { pr = r; pc = c; }
+                }
+            }
+            if (pr === -1) return;
+
+            const enemy = color === 'black' ? 'orange' : 'black';
+            const opts = getPlayOpts();
+            const escapeTargets = new Map();
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    if (!playState.board[r][c]) {
+                        const clone = playState.board.map(row => row.slice());
+                        clone[r][c] = playState.board[pr][pc];
+                        clone[pr][pc] = null;
+                        if (!isSquareAttackedBy(clone, r, c, enemy, opts)) {
+                            escapeTargets.set(`${r},${c}`, [[r, c]]);
+                        }
+                    }
+                }
+            }
+            playState.escapeMode = true;
+            playState.selected = { r: pr, c: pc };
+            playState.legalMoves = escapeTargets;
+            showToast('Выберите любую подсвеченную безопасную клетку для Бегства Принцессы!');
+            renderBoard();
+        }
+
+        function handlePlayCellClick(r, c) {
+            if (playState.gameOver) return;
+            const mode = document.getElementById('play-mode-select').value;
+            if (mode !== 'pvp' && playState.turn === 'orange') return;
+
+            const key = `${r},${c}`;
+            const clicked = playState.board[r][c];
+
+            if (playState.selected && playState.legalMoves.has(key)) {
+                executePlayMove(playState.selected.r, playState.selected.c, r, c, playState.escapeMode);
+                return;
+            }
+
+            playState.escapeMode = false;
+            if (clicked && clicked.color === playState.turn) {
+                playState.selected = { r, c };
+                playState.legalMoves = getFilteredLegalMovesForPlay(r, c);
+            } else {
+                playState.selected = null;
+                playState.legalMoves = new Map();
+            }
+            renderBoard();
+        }
+
+        function showManatorDuelModal(mover, target, atkRoll, defRoll, atkTotal, defTotal, atkWon) {
+            const modal = document.getElementById('manator-modal');
+            const body = document.getElementById('manator-duel-body');
+            const atkName = getPieceDisplayName(mover.type, true);
+            const defName = getPieceDisplayName(target.type, true);
+            body.innerHTML = `
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="p-3 rounded-xl bg-white border ${atkWon ? 'border-emerald-500 ring-2 ring-emerald-200' : 'border-slate-200'}">
+                        <div class="w-16 h-16 mx-auto">${renderPieceSVG(mover.type, mover.color, { manator: true })}</div>
+                        <div class="font-bold text-xs mt-1">${atkName} (Атака)</div>
+                        <div class="font-mono text-lg font-extrabold text-[#d96b1f] mt-1">${atkRoll} + ${PIECES[mover.type].duelBonus} = ${atkTotal}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-white border ${!atkWon ? 'border-emerald-500 ring-2 ring-emerald-200' : 'border-slate-200'}">
+                        <div class="w-16 h-16 mx-auto">${renderPieceSVG(target.type, target.color, { manator: true })}</div>
+                        <div class="font-bold text-xs mt-1">${defName} (Защита)</div>
+                        <div class="font-mono text-lg font-extrabold text-[#161d29] mt-1">${defRoll} + ${PIECES[target.type].duelBonus} = ${defTotal}</div>
+                    </div>
+                </div>
+                <div class="p-3 rounded-xl text-center font-bold text-xs ${atkWon ? 'bg-emerald-100 text-emerald-900' : 'bg-red-100 text-red-900'}">
+                    ${atkWon ? `Победа атакующего! ${atkName} занимает клетку.` : `Защитник устоял! ${defName} отразил атаку.`}
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        }
+
+        function executePlayMove(fr, fc, tr, tc, isEscape = false) {
+            const opts = getPlayOpts();
+            playState.history.push({
+                board: playState.board.map(row => row.map(cell => cell ? { ...cell } : null)),
+                turn: playState.turn,
+                escapeUsed: { ...playState.escapeUsed },
+                captured: { black: [...playState.captured.black], orange: [...playState.captured.orange] },
+                logs: [...playState.logs],
+                endgameCounter: playState.endgameCounter,
+                gameOver: playState.gameOver,
+                winnerText: playState.winnerText
+            });
+
+            const mover = playState.board[fr][fc];
+            const target = playState.board[tr][tc];
+            const colorLabel = mover.color === 'black' ? 'Чёрные' : 'Оранжевые';
+            const moverName = getPieceDisplayName(mover.type, opts.manator);
+            let logLine = `${colorLabel}: ${moverName} ${coordToName(fr, fc)} → ${coordToName(tr, tc)}`;
+
+            if (isEscape) {
+                playState.escapeUsed[mover.color] = true;
+                logLine = `${colorLabel}: ✨ Бегство Принцессы ${coordToName(fr, fc)} → ${coordToName(tr, tc)}`;
+            }
+
+            if (target && opts.manator && target.type !== 'princess') {
+                const atkRoll = Math.floor(Math.random() * 6) + 1;
+                const defRoll = Math.floor(Math.random() * 6) + 1;
+                const atkTotal = atkRoll + PIECES[mover.type].duelBonus;
+                const defTotal = defRoll + PIECES[target.type].duelBonus;
+                const atkWon = atkTotal >= defTotal;
+
+                showManatorDuelModal(mover, target, atkRoll, defRoll, atkTotal, defTotal, atkWon);
+
+                if (atkWon) {
+                    logLine += ` [Арена: ${atkTotal} vs ${defTotal} — победа]`;
+                    playState.captured[target.color].push(target.type);
+                    playState.board[tr][tc] = mover;
+                    playState.board[fr][fc] = null;
+                } else {
+                    logLine += ` [Арена: ${atkTotal} vs ${defTotal} — отбит]`;
+                    playState.captured[mover.color].push(mover.type);
+                    playState.board[fr][fc] = null;
+                    finishTurn(logLine);
+                    return;
+                }
+            } else {
+                if (target) {
+                    playState.captured[target.color].push(target.type);
+                    logLine += ` (× ${getPieceDisplayName(target.type, opts.manator)})`;
+                }
+                playState.board[tr][tc] = mover;
+                playState.board[fr][fc] = null;
+            }
+
+            if (target) {
+                if (target.type === 'princess') {
+                    playState.gameOver = true;
+                    playState.winnerText = `Победа! ${colorLabel} захватили вражескую Принцессу!`;
+                } else if (target.type === 'chief') {
+                    if (mover.type === 'chief') {
+                        playState.gameOver = true;
+                        playState.winnerText = `Победа в дуэли Вождей! Выиграли ${colorLabel}!`;
+                    } else if (!opts.removeChief) {
+                        playState.gameOver = true;
+                        playState.winnerText = `Ничья по канону: Вождь пал от руки младшей фигуры (${moverName}).`;
+                    } else {
+                        logLine += ' [Вождь удалён]';
+                    }
+                }
+            }
+
+            // 10-ply endgame countdown check (<=3 pieces each)
+            if (!playState.gameOver) {
+                let bCount = 0, oCount = 0;
+                for (let r = 0; r < 10; r++) {
+                    for (let c = 0; c < 10; c++) {
+                        if (playState.board[r][c]?.color === 'black') bCount++;
+                        if (playState.board[r][c]?.color === 'orange') oCount++;
+                    }
+                }
+                if (bCount <= 3 && oCount <= 3) {
+                    playState.endgameCounter++;
+                    if (playState.endgameCounter >= 10) {
+                        playState.gameOver = true;
+                        playState.winnerText = 'Ничья: малофигурный эндшпиль (10 полуходов без победы).';
+                    }
+                } else {
+                    playState.endgameCounter = 0;
+                }
+            }
+
+            finishTurn(logLine);
+        }
+
+        function finishTurn(logLine) {
+            playState.logs.unshift(logLine);
+            playState.selected = null;
+            playState.legalMoves = new Map();
+            playState.escapeMode = false;
+
+            if (!playState.gameOver) {
+                playState.turn = playState.turn === 'black' ? 'orange' : 'black';
+            }
+
+            updatePlayUI();
+            renderBoard();
+
+            const mode = document.getElementById('play-mode-select').value;
+            if (!playState.gameOver && mode !== 'pvp' && playState.turn === 'orange') {
+                setTimeout(() => runAIMove(mode), 380);
+            }
+        }
+
+        function runAIMove(mode) {
+            const allMoves = [];
+            for (let r = 0; r < 10; r++) {
+                for (let c = 0; c < 10; c++) {
+                    const p = playState.board[r][c];
+                    if (p && p.color === 'orange') {
+                        const moves = getFilteredLegalMovesForPlay(r, c);
+                        for (const k of moves.keys()) {
+                            const [tr, tc] = k.split(',').map(Number);
+                            const target = playState.board[tr][tc];
+                            let score = Math.random() * 0.7;
+                            if (target) score += PIECES[target.type].aiValue * 10;
+                            if (mode === 'ai-tactician' || mode === 'ai-jeddak') {
+                                score += (tr - r) * 0.45;
+                                score += (5 - Math.abs(4.5 - tc)) * 0.25;
+                            }
+                            if (mode === 'ai-jeddak') {
+                                // Penalize moving into attacked square unless capturing higher value
+                                const opts = getPlayOpts();
+                                const clone = playState.board.map(row => row.slice());
+                                clone[tr][tc] = p;
+                                clone[r][c] = null;
+                                if (isSquareAttackedBy(clone, tr, tc, 'black', opts)) {
+                                    score -= PIECES[p.type].aiValue * 6;
+                                }
+                            }
+                            allMoves.push({ fr: r, fc: c, tr, tc, score });
+                        }
+                    }
+                }
+            }
+
+            if (allMoves.length === 0) {
+                playState.gameOver = true;
+                playState.winnerText = 'Пат! У Оранжевых нет ходов — победа Чёрных!';
+                updatePlayUI();
+                return;
+            }
+
+            if (mode === 'ai-novice') {
+                const pick = allMoves[Math.floor(Math.random() * allMoves.length)];
+                executePlayMove(pick.fr, pick.fc, pick.tr, pick.tc, false);
+            } else {
+                allMoves.sort((a, b) => b.score - a.score);
+                const pick = allMoves[0];
+                executePlayMove(pick.fr, pick.fc, pick.tr, pick.tc, false);
+            }
+        }
+
+        function undoPlayMove() {
+            if (playState.history.length === 0) {
+                showToast('Нет ходов для отмены.');
+                return;
+            }
+            const prev = playState.history.pop();
+            Object.assign(playState, prev, { selected: null, legalMoves: new Map(), escapeMode: false });
+            updatePlayUI();
+            renderBoard();
+        }
+
+        function updatePlayUI() {
+            const opts = getPlayOpts();
+            const turnBadge = document.getElementById('play-turn-badge');
+            const banner = document.getElementById('play-status-banner');
+            const escBtn = document.getElementById('btn-princess-escape');
+
+            turnBadge.textContent = playState.turn === 'black' ? 'Ход: Чёрные' : 'Ход: Оранжевые';
+            turnBadge.className = playState.turn === 'black'
+                ? 'px-3 py-1 rounded-full text-xs font-bold bg-[#161d29] text-amber-300'
+                : 'px-3 py-1 rounded-full text-xs font-bold bg-[#d96b1f] text-white';
+
+            const used = playState.escapeUsed[playState.turn];
+            escBtn.textContent = used ? 'Бегство использовано (0/1)' : '✨ Бегство Принцессы (1/1)';
+            escBtn.disabled = used || playState.gameOver;
+            escBtn.classList.toggle('opacity-50', used || playState.gameOver);
+
+            if (playState.gameOver) {
+                banner.className = 'rounded-xl p-3 text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-400';
+                banner.textContent = playState.winnerText;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            const renderTray = (arr, color) => arr.length
+                ? arr.map(t => `<div class="w-7 h-7" title="${getPieceDisplayName(t, opts.manator)}">${renderPieceSVG(t, color, { manator: opts.manator })}</div>`).join('')
+                : '—';
+
+            document.getElementById('captured-black').innerHTML = renderTray(playState.captured.black, 'black');
+            document.getElementById('captured-orange').innerHTML = renderTray(playState.captured.orange, 'orange');
+            document.getElementById('play-move-log').innerHTML = playState.logs.map(l => `<div>${l}</div>`).join('');
+        }
+
+        /* ==========================================================================
+           6. DOUBLE-SIDED CARDS & AI PROMPTS
+           ========================================================================== */
+        const cardFlipped = {};
+        const cardArmyPreview = {};
+
+        function buildPiecePrompt(id) {
+            const armyKey = document.getElementById('prompt-army-select').value;
+            const is3D = document.getElementById('prompt-3d-mode').checked;
+            const isOdwar = document.getElementById('prompt-odwar-mode').checked;
+
+            let text = PIECES[id].promptBase.replace('[ARMY COLOR]', ARMY_PROMPTS[armyKey]);
+            if (id === 'flier' && isOdwar) {
+                text = text.replace(
+                    'three-bladed aircraft propeller crest mounted on his ornate winged helmet',
+                    'tall ornate war-crest featuring exactly five long upright exotic feathers'
+                );
+            }
+            if (is3D) {
+                text = text.replace(' --ar 2:3', '') + SCULPT_SUFFIX + ' --ar 2:3';
+            }
+            return text;
+        }
+
+        function buildMiniGridHTML(pieceId) {
+            const is5x5 = ['panthan', 'warrior', 'padwar', 'thoat'].includes(pieceId);
+            const size = is5x5 ? 5 : 7;
+            const half = Math.floor(size / 2);
+            const moves = computeLegalMovesDFS(pieceId, 5, 4, 'black', null, {});
+            let cells = '';
+            for (let dr = -half; dr <= half; dr++) {
+                for (let dc = -half; dc <= half; dc++) {
+                    const r = 5 + dr, c = 4 + dc;
+                    const isCenter = dr === 0 && dc === 0;
+                    const isHit = moves.has(`${r},${c}`);
+                    const isOrange = (r + c) % 2 === 0;
+                    let cls = isOrange ? 'bg-orange-200/80' : 'bg-slate-300/80';
+                    if (isCenter) cls = 'bg-[#161d29] text-amber-300 font-bold';
+                    else if (isHit) cls = 'bg-[#d96b1f] text-white font-bold';
+                    cells += `<div class="aspect-square rounded-[3px] flex items-center justify-center text-[9px] ${cls}">${isCenter ? '★' : (isHit ? '•' : '')}</div>`;
+                }
+            }
+            return `<div class="grid ${is5x5 ? 'grid-cols-5' : 'grid-cols-7'} gap-1 w-32 mx-auto p-1.5 rounded-lg bg-slate-100 border border-slate-200">${cells}</div>`;
+        }
+
+        function renderEncyclopediaCards() {
+            const isOdwar = document.getElementById('prompt-odwar-mode').checked;
+            document.getElementById('encyclopedia-grid').innerHTML = PIECE_ORDER.map(id => {
+                const p = PIECES[id];
+                const flipped = !!cardFlipped[id];
+                const side = cardArmyPreview[id] || 'black';
+                const label = getPieceDisplayName(id, isOdwar);
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border border-[#c48f3d]/35 shadow-sm flex flex-col justify-between gap-4 hover:shadow-md transition">
+                        <div class="space-y-3">
+                            <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                                <div>
+                                    <h3 class="font-serif font-bold text-xl text-[#161d29] leading-none">${label}</h3>
+                                    <div class="text-[11px] text-slate-500 mt-1">${p.nameEn} • ×${p.count} • ${p.startPos}</div>
+                                </div>
+                                <span class="px-2 py-1 rounded-lg bg-[#161d29] text-amber-300 font-mono text-xs font-bold">${p.symbol}</span>
+                            </div>
+
+                            ${!flipped ? `
+                                <div class="space-y-2.5 text-xs">
+                                    <div class="relative rounded-xl p-3 flex flex-col items-center border border-[#c48f3d]/30 ${side === 'black' ? 'bg-[#d96b1f]/20' : 'bg-[#161d29]'}">
+                                        <div class="w-24 h-24">${renderPieceSVG(id, side, { manator: isOdwar })}</div>
+                                        <button onclick="toggleCardArmy('${id}')" class="mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                                            side === 'black'
+                                                ? 'bg-[#161d29] text-amber-200 border-[#c48f3d]'
+                                                : 'bg-[#fff7ed] text-[#9a3412] border-[#d96b1f]'
+                                        }">${side === 'black' ? 'Чёрная армия ⇄' : 'Оранжевая армия ⇄'}</button>
+                                    </div>
+                                    <div class="px-2.5 py-1.5 rounded-lg bg-orange-50 text-orange-950 font-semibold border border-orange-200">
+                                        ${p.insignia}
+                                    </div>
+                                    <p class="text-slate-600 leading-relaxed">${p.lore}</p>
+                                </div>
+                            ` : `
+                                <div class="space-y-2.5 text-xs">
+                                    ${buildMiniGridHTML(id)}
+                                    <div class="text-slate-700"><strong>Ход:</strong> ${p.formula}</div>
+                                    <div class="text-[11px] text-slate-500">${p.special}</div>
+                                    <div class="flex justify-between text-[11px] font-semibold pt-1 border-t border-slate-100">
+                                        <span>Казо: ${p.cazaux !== null ? p.cazaux : 'Королев.'}</span>
+                                        <span>Jetan.org: ${p.endgameCat}</span>
+                                    </div>
+                                </div>
+                            `}
+                        </div>
+
+                        <div class="flex gap-2 pt-2 border-t border-slate-100">
+                            <button onclick="toggleCardFlip('${id}')" class="px-3 py-2 rounded-xl bg-[#faf6ef] hover:bg-amber-100 text-[#161d29] border border-[#c48f3d]/40 text-xs font-semibold transition">
+                                ${flipped ? '↺ Лицо' : '↻ Оборот'}
+                            </button>
+                            <button onclick="copyPiecePrompt('${id}', this)" class="flex-1 py-2 px-3 rounded-xl bg-[#161d29] hover:bg-[#d96b1f] text-amber-200 hover:text-white text-xs font-semibold transition">
+                                Копировать промт
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleCardFlip(id) { cardFlipped[id] = !cardFlipped[id]; renderEncyclopediaCards(); }
+        function toggleCardArmy(id) { cardArmyPreview[id] = cardArmyPreview[id] === 'orange' ? 'black' : 'orange'; renderEncyclopediaCards(); }
+
+        function copyPiecePrompt(id, btn) {
+            const text = buildPiecePrompt(id);
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                const orig = btn.textContent;
+                btn.textContent = '✓ Скопировано';
+                btn.classList.add('bg-emerald-600', 'text-white');
+                showToast(`Промт для «${PIECES[id].nameRu}» скопирован.`);
+                setTimeout(() => {
+                    btn.textContent = orig;
+                    btn.classList.remove('bg-emerald-600', 'text-white');
+                }, 1600);
+            } catch (e) {
+                showToast('Не удалось скопировать автоматически.');
+            }
+            document.body.removeChild(ta);
+        }
+
+        /* ==========================================================================
+           7. CHARTS, TABLES & 3D CALCULATOR
+           ========================================================================== */
+        function initCharts() {
+            new Chart(document.getElementById('cazauxChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Летун (Одвар)', 'Тоат', 'Двар', 'Пантан', 'Воин', 'Падвар'],
+                    datasets: [{
+                        data: [9.5, 5.6, 4.9, 2.0, 1.9, 1.7],
+                        backgroundColor: ['#d96b1f', '#2563eb', '#2563eb', '#10b981', '#94a3b8', '#94a3b8'],
+                        borderRadius: 6
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, max: 10.5 } } }
+            });
+
+            new Chart(document.getElementById('reachChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Вождь/Принцесса', 'Летун', 'Двар', 'Тоат', 'Воин', 'Падвар', 'Пантан'],
+                    datasets: [{
+                        data: [48, 16, 16, 12, 8, 8, 5],
+                        backgroundColor: ['#c48f3d', '#d96b1f', '#2563eb', '#2563eb', '#94a3b8', '#94a3b8', '#10b981'],
+                        borderRadius: 6
+                    }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, max: 52 } } }
+            });
+        }
+
+        function renderBooks(filter = '') {
+            const q = filter.toLowerCase();
+            const rows = BARSOOM_BOOKS.filter(b =>
+                b.ru.toLowerCase().includes(q) || b.en.toLowerCase().includes(q) || b.hero.toLowerCase().includes(q) || b.book.toLowerCase().includes(q)
+            );
+            document.getElementById('books-tbody').innerHTML = rows.map(b => `
+                <tr class="${b.num === 5 ? 'bg-amber-100/70 font-semibold text-[#161d29]' : 'hover:bg-slate-50'}">
+                    <td class="p-3 font-mono font-bold text-slate-500">${b.num}</td>
+                    <td class="p-3">${b.ru} ${b.num === 5 ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-[#d96b1f] text-white">Джетан</span>' : ''}</td>
+                    <td class="p-3 italic text-slate-500">${b.en}</td>
+                    <td class="p-3 text-slate-500">${b.mag}</td>
+                    <td class="p-3 font-mono">${b.book}</td>
+                    <td class="p-3">${b.hero}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderDisputes(filter = '') {
+            const q = filter.toLowerCase();
+            const rows = DISPUTES.filter(d =>
+                d.node.toLowerCase().includes(q) || d.src.toLowerCase().includes(q) || d.views.toLowerCase().includes(q) || d.rec.toLowerCase().includes(q)
+            );
+            document.getElementById('disputes-tbody').innerHTML = rows.map(d => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-[#161d29]">${d.node}</td>
+                    <td class="p-3">${d.src}</td>
+                    <td class="p-3">${d.views}</td>
+                    <td class="p-3 bg-amber-50/60 font-medium text-amber-950">${d.rec}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderArtists() {
+            document.getElementById('artists-grid').innerHTML = ARTISTS.map(a => `
+                <div class="rounded-xl bg-[#faf6ef] p-3.5 border border-[#c48f3d]/30 space-y-1">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-bold text-sm text-[#161d29]">${a.name}</h4>
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-100 text-amber-950 font-bold">${a.year}</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-[#d96b1f]">${a.pub}</div>
+                    <p class="text-xs text-slate-600 leading-relaxed">${a.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        function update3DCalc() {
+            const tile = parseInt(document.getElementById('calc-tile-slider').value, 10);
+            const border = parseInt(document.getElementById('calc-border-select').value, 10);
+            const tech = document.getElementById('calc-tech-select').value;
+
+            const field = tile * 10;
+            const total = field + border * 2;
+            const quad = tile * 5 + border;
+            const baseMin = Math.round(tile * 0.70);
+            const baseMax = Math.round(tile * 0.75);
+
+            document.getElementById('calc-tile-label').textContent = `${tile} мм`;
+            document.getElementById('calc-out-field').textContent = `${field} × ${field} мм`;
+            document.getElementById('calc-out-total').textContent = `${total} × ${total} мм`;
+            document.getElementById('calc-out-quad').textContent = `${quad} × ${quad} мм`;
+            document.getElementById('calc-out-base').textContent = `${baseMin}–${baseMax} мм`;
+            document.getElementById('calc-out-panthan').textContent = `${Math.round(tile * 1.05)} мм`;
+            document.getElementById('calc-out-chief').textContent = `${Math.round(tile * 1.80)} мм`;
+
+            const beds = [220, 256, 350];
+            document.getElementById('calc-beds-grid').innerHTML = beds.map(b => {
+                const fits = quad <= b;
+                return `
+                    <div class="p-2.5 rounded-xl border text-center ${fits ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-red-50 border-red-200 text-red-800'}">
+                        <div class="font-mono font-bold">${b}×${b} мм</div>
+                        <div class="text-[10px] font-semibold mt-0.5">${fits ? 'Поместится' : 'Нужна разбивка'}</div>
+                    </div>
+                `;
+            }).join('');
+
+            const guide = document.getElementById('calc-tech-guide');
+            guide.innerHTML = tech === 'sla'
+                ? `<div class="font-bold text-amber-300">Профиль SLA / MSLA (Смола):</div>
+                   <p>• Идеально для тонких перьев, пропеллера Летуна и 8 ног Тоата.</p>
+                   <p>• Слой 0.03–0.05 мм, смола Tough/ABS-like; сращивайте перья в рельефный плюмаж.</p>`
+                : `<div class="font-bold text-amber-300">Профиль FDM (PLA / ABS):</div>
+                   <p>• Печатайте по 3–5 фигур за запуск (охлаждение тонких участков).</p>
+                   <p>• Слой 0.2 мм, заполнение 15–20%, шов Rear facing, верх Concentric.</p>`;
+        }
+
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = 'px-4 py-2.5 rounded-xl bg-[#161d29] text-amber-200 border border-[#c48f3d] shadow-xl text-xs font-medium';
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 2500);
+        }
+
+        /* ==========================================================================
+           8. INITIALIZATION
+           ========================================================================== */
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+                document.getElementById('mobile-menu').classList.toggle('hidden');
+            });
+            document.querySelectorAll('.mobile-nav-link').forEach(a => a.addEventListener('click', () => {
+                document.getElementById('mobile-menu').classList.add('hidden');
+            }));
+
+            document.getElementById('manator-modal-close').addEventListener('click', () => {
+                document.getElementById('manator-modal').classList.add('hidden');
+            });
+
+            document.getElementById('toggle-plaques').addEventListener('change', e => {
+                showPlaques = e.target.checked;
+                renderBoard();
+            });
+
+            // Setup & Inspector init
+            setSetupSymmetry('diametral');
+            renderMapChips();
+            selectMapPiece('thoat');
+            document.getElementById('map-thoat-jump').addEventListener('change', () => { updateMapInfo(); renderBoard(); });
+            document.getElementById('map-odwar-mode').addEventListener('change', () => { renderMapChips(); updateMapInfo(); renderBoard(); });
+            switchBoardTab('setup');
+
+            // Play init
+            document.getElementById('play-sym-select').addEventListener('change', startNewGame);
+            document.getElementById('play-opt-manator').addEventListener('change', startNewGame);
+            updatePlayUI();
+
+            // Cards & Prompts
+            renderEncyclopediaCards();
+            ['prompt-army-select', 'prompt-3d-mode', 'prompt-odwar-mode'].forEach(id => {
+                document.getElementById(id).addEventListener('change', renderEncyclopediaCards);
+            });
+
+            // Charts, Tables & 3D Calc
+            initCharts();
+            renderBooks();
+            document.getElementById('book-search').addEventListener('input', e => renderBooks(e.target.value));
+            renderDisputes();
+            document.getElementById('dispute-filter').addEventListener('input', e => renderDisputes(e.target.value));
+            renderArtists();
+
+            ['calc-tile-slider', 'calc-border-select', 'calc-tech-select'].forEach(id => {
+                document.getElementById(id).addEventListener('input', update3DCalc);
+                document.getElementById(id).addEventListener('change', update3DCalc);
+            });
+            update3DCalc();
+        });
+    </script>
+</body>
+</html>
