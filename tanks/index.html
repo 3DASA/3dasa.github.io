@@ -1,0 +1,3322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Стальной рубеж</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #111;
+            color: #fff;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 8px;
+            box-sizing: border-box;
+        }
+
+        canvas {
+            background-color: #14171a;
+            image-rendering: pixelated;
+            box-shadow: 0 0 24px rgba(0, 0, 0, 0.9);
+            border: 4px solid #555;
+            border-radius: 6px;
+            width: 100%;
+            max-width: 416px;
+            aspect-ratio: 1 / 1;
+            display: block;
+        }
+
+        .controls {
+            display: none;
+            width: 100%;
+            max-width: 416px;
+            justify-content: space-between;
+            padding: 16px 8px;
+            box-sizing: border-box;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                display: flex;
+            }
+        }
+
+        .d-pad {
+            position: relative;
+            width: 126px;
+            height: 126px;
+        }
+
+        .btn {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.18);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            user-select: none;
+            color: white;
+            font-family: sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn:active {
+            background: rgba(255, 255, 255, 0.45);
+        }
+
+        .btn-up { top: 0; left: 42px; width: 42px; height: 42px; }
+        .btn-down { bottom: 0; left: 42px; width: 42px; height: 42px; }
+        .btn-left { top: 42px; left: 0; width: 42px; height: 42px; }
+        .btn-right { top: 42px; right: 0; width: 42px; height: 42px; }
+
+        .action-pad {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-fire {
+            width: 82px;
+            height: 82px;
+            border-radius: 50%;
+            background: rgba(239, 68, 68, 0.42);
+            border: 2px solid rgba(248, 113, 113, 0.85);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            user-select: none;
+            font-family: 'Press Start 2P', monospace;
+            cursor: pointer;
+        }
+
+        .btn-fire:active {
+            background: rgba(239, 68, 68, 0.8);
+        }
+
+        .canvas-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            max-width: 416px;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            text-shadow: 2px 2px 0 #000;
+            background-color: rgba(0, 0, 0, 0.82);
+            border-radius: 6px;
+            transition: background-color 0.2s;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #hud {
+            display: none;
+            width: 100%;
+            max-width: 416px;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 8px;
+            box-sizing: border-box;
+            padding: 0 2px;
+            gap: 4px;
+        }
+
+        #hud.active {
+            display: flex;
+        }
+
+        .hud-btn {
+            padding: 4px 6px;
+            background: rgba(30, 41, 59, 0.85);
+            border: 2px solid #cbd5e1;
+            border-radius: 4px;
+            color: white;
+            cursor: pointer;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+        }
+
+        .hud-btn:hover {
+            background: rgba(71, 85, 105, 0.9);
+        }
+
+        button.menu-btn {
+            pointer-events: auto;
+            background: #eab308;
+            color: black;
+            border: none;
+            border-radius: 4px;
+            padding: 10px 15px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            cursor: pointer;
+            margin-top: 5px;
+            box-shadow: 4px 4px 0px #fff;
+            transition: transform 0.1s;
+        }
+
+        button.menu-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0px #fff;
+        }
+
+        /* Кнопки уровней в стиле зелёной бронеплиты с заклёпками */
+        button.menu-btn.armor-btn {
+            position: relative;
+            min-width: 215px;
+            padding: 11px 22px;
+            color: #e6f2de;
+            text-shadow: 2px 2px 0px #111c0e;
+            background-color: #3a572f;
+            background-image:
+                radial-gradient(circle 2.5px at 7px 7px, #b4d4a4 0%, #5c7d4e 55%, #162412 80%, transparent 100%),
+                radial-gradient(circle 2.5px at calc(100% - 7px) 7px, #b4d4a4 0%, #5c7d4e 55%, #162412 80%, transparent 100%),
+                radial-gradient(circle 2.5px at 7px calc(100% - 7px), #b4d4a4 0%, #5c7d4e 55%, #162412 80%, transparent 100%),
+                radial-gradient(circle 2.5px at calc(100% - 7px) calc(100% - 7px), #b4d4a4 0%, #5c7d4e 55%, #162412 80%, transparent 100%),
+                linear-gradient(180deg, #4e7340 0%, #3a572f 48%, #2e4724 100%);
+            border-top: 3px solid #7aa368;
+            border-left: 3px solid #668c55;
+            border-right: 3px solid #1e3018;
+            border-bottom: 3px solid #152411;
+            box-shadow:
+                0 0 0 2px #0c140a,
+                3px 3px 0px #000,
+                inset 0 0 0 2px rgba(20, 34, 16, 0.35);
+            transition: transform 0.1s, filter 0.15s;
+        }
+
+        button.menu-btn.armor-btn:hover {
+            filter: brightness(1.12);
+        }
+
+        button.menu-btn.armor-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow:
+                0 0 0 2px #0c140a,
+                1px 1px 0px #000,
+                inset 0 0 0 2px rgba(20, 34, 16, 0.5);
+        }
+
+        .steel-title-wrap {
+            width: 100%;
+            max-width: 368px;
+            margin: 0 auto 8px auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.85));
+        }
+
+        .steel-title-svg {
+            width: 100%;
+            height: auto;
+            display: block;
+            overflow: visible;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Верхняя панель состояния -->
+        <div id="hud">
+            <span id="hud-lives">P1:3</span>
+            <span id="hud-level">LVL:1 E:5</span>
+            <span id="hud-score">SCR:0</span>
+            <div style="display:flex; gap:4px; align-items:center;">
+                <button id="sound-btn" class="hud-btn" onclick="toggleSound()">SFX:ON</button>
+                <button id="pause-btn" class="hud-btn" onclick="togglePause()">PAUSE</button>
+            </div>
+        </div>
+
+        <!-- Игровое поле и экраны меню -->
+        <div class="canvas-wrapper">
+            <canvas id="gameCanvas" width="416" height="416"></canvas>
+
+            <div id="ui-layer">
+                <div id="start-screen">
+                    <div class="absolute top-4 left-4 text-[8px] text-gray-400">v0.31</div>
+                    <div class="absolute top-4 right-4 text-[8px] text-gray-400">LB_Design</div>
+                    <h1 class="steel-title-wrap" aria-label="Стальной рубеж">
+                        <svg class="steel-title-svg" viewBox="0 0 360 102" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Стальной рубеж">
+                            <defs>
+                                <linearGradient id="steelTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#f8fafc"/>
+                                    <stop offset="22%" stop-color="#cbd5e1"/>
+                                    <stop offset="46%" stop-color="#64748b"/>
+                                    <stop offset="56%" stop-color="#e2e8f0"/>
+                                    <stop offset="78%" stop-color="#94a3b8"/>
+                                    <stop offset="100%" stop-color="#334155"/>
+                                </linearGradient>
+                                <linearGradient id="steelSheen" x1="0%" y1="0%" x2="100%" y2="35%">
+                                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                                    <stop offset="38%" stop-color="#ffffff" stop-opacity="0"/>
+                                    <stop offset="48%" stop-color="#ffffff" stop-opacity="0.55"/>
+                                    <stop offset="54%" stop-color="#ffffff" stop-opacity="0"/>
+                                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                                </linearGradient>
+                                <linearGradient id="barrelGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#e2e8f0"/>
+                                    <stop offset="30%" stop-color="#94a3b8"/>
+                                    <stop offset="70%" stop-color="#475569"/>
+                                    <stop offset="100%" stop-color="#1e293b"/>
+                                </linearGradient>
+                                <linearGradient id="plateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#475569"/>
+                                    <stop offset="50%" stop-color="#334155"/>
+                                    <stop offset="100%" stop-color="#1e293b"/>
+                                </linearGradient>
+                                <radialGradient id="rivetGrad" cx="35%" cy="35%" r="65%">
+                                    <stop offset="0%" stop-color="#f1f5f9"/>
+                                    <stop offset="55%" stop-color="#64748b"/>
+                                    <stop offset="100%" stop-color="#0f172a"/>
+                                </radialGradient>
+                            </defs>
+
+                            <g>
+                                <rect x="40" y="42" width="280" height="5" rx="1" fill="url(#plateGrad)" stroke="#0f172a" stroke-width="1"/>
+                                <line x1="42" y1="43" x2="318" y2="43" stroke="#94a3b8" stroke-width="0.8" opacity="0.6"/>
+                                <circle cx="48" cy="44.5" r="1.6" fill="url(#rivetGrad)"/>
+                                <circle cx="92" cy="44.5" r="1.6" fill="url(#rivetGrad)"/>
+                                <circle cx="268" cy="44.5" r="1.6" fill="url(#rivetGrad)"/>
+                                <circle cx="312" cy="44.5" r="1.6" fill="url(#rivetGrad)"/>
+                            </g>
+
+                            <g font-family="'Press Start 2P', monospace" font-size="25" text-anchor="middle" letter-spacing="1.5">
+                                <text x="182" y="38" fill="#090d16" stroke="#020617" stroke-width="5" stroke-linejoin="round">СТАЛЬНОЙ</text>
+                                <text x="180" y="36" fill="url(#steelTextGrad)" stroke="#1e293b" stroke-width="1.4" stroke-linejoin="round">СТАЛЬНОЙ</text>
+                                <text x="180" y="36" fill="url(#steelSheen)">СТАЛЬНОЙ</text>
+                            </g>
+
+                            <g>
+                                <polygon points="44,76 58,56 96,56 96,76" fill="url(#plateGrad)" stroke="#0f172a" stroke-width="1.5"/>
+                                <line x1="59" y1="58" x2="94" y2="58" stroke="#cbd5e1" stroke-width="1" opacity="0.55"/>
+                                <circle cx="63" cy="61" r="1.7" fill="url(#rivetGrad)"/>
+                                <circle cx="90" cy="61" r="1.7" fill="url(#rivetGrad)"/>
+                                <circle cx="53" cy="72" r="1.7" fill="url(#rivetGrad)"/>
+                                <circle cx="90" cy="72" r="1.7" fill="url(#rivetGrad)"/>
+                                <circle cx="75" cy="67" r="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
+                                <circle cx="75" cy="67" r="2.2" fill="url(#rivetGrad)"/>
+                            </g>
+
+                            <g>
+                                <rect x="262" y="55" width="16" height="20" rx="2" fill="url(#plateGrad)" stroke="#0f172a" stroke-width="1.5"/>
+                                <line x1="264" y1="57" x2="276" y2="57" stroke="#cbd5e1" stroke-width="1" opacity="0.6"/>
+                                <circle cx="266" cy="59" r="1.5" fill="url(#rivetGrad)"/>
+                                <circle cx="266" cy="71" r="1.5" fill="url(#rivetGrad)"/>
+                                <rect x="278" y="61" width="46" height="8" fill="url(#barrelGrad)" stroke="#0f172a" stroke-width="1.2"/>
+                                <rect x="294" y="59.5" width="12" height="11" rx="1" fill="url(#barrelGrad)" stroke="#0f172a" stroke-width="1.1"/>
+                                <rect x="324" y="58.5" width="22" height="13" rx="1.5" fill="url(#barrelGrad)" stroke="#0f172a" stroke-width="1.3"/>
+                                <rect x="328" y="61" width="4" height="8" rx="0.5" fill="#0f172a"/>
+                                <rect x="336" y="61" width="4" height="8" rx="0.5" fill="#0f172a"/>
+                                <line x1="346" y1="60" x2="346" y2="70" stroke="#cbd5e1" stroke-width="1.2" opacity="0.7"/>
+                            </g>
+
+                            <g font-family="'Press Start 2P', monospace" font-size="26" text-anchor="middle" letter-spacing="2">
+                                <text x="182" y="76" fill="#090d16" stroke="#020617" stroke-width="5" stroke-linejoin="round">РУБЕЖ</text>
+                                <text x="180" y="74" fill="url(#steelTextGrad)" stroke="#1e293b" stroke-width="1.4" stroke-linejoin="round">РУБЕЖ</text>
+                                <text x="180" y="74" fill="url(#steelSheen)">РУБЕЖ</text>
+                            </g>
+
+                            <g>
+                                <rect x="74" y="83" width="212" height="15" rx="7.5" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                                <g fill="#94a3b8">
+                                    <rect x="86" y="81" width="6" height="2"/><rect x="102" y="81" width="6" height="2"/>
+                                    <rect x="118" y="81" width="6" height="2"/><rect x="134" y="81" width="6" height="2"/>
+                                    <rect x="150" y="81" width="6" height="2"/><rect x="166" y="81" width="6" height="2"/>
+                                    <rect x="182" y="81" width="6" height="2"/><rect x="198" y="81" width="6" height="2"/>
+                                    <rect x="214" y="81" width="6" height="2"/><rect x="230" y="81" width="6" height="2"/>
+                                    <rect x="246" y="81" width="6" height="2"/><rect x="262" y="81" width="6" height="2"/>
+                                    <rect x="86" y="98" width="6" height="2"/><rect x="102" y="98" width="6" height="2"/>
+                                    <rect x="118" y="98" width="6" height="2"/><rect x="134" y="98" width="6" height="2"/>
+                                    <rect x="150" y="98" width="6" height="2"/><rect x="166" y="98" width="6" height="2"/>
+                                    <rect x="182" y="98" width="6" height="2"/><rect x="198" y="98" width="6" height="2"/>
+                                    <rect x="214" y="98" width="6" height="2"/><rect x="230" y="98" width="6" height="2"/>
+                                    <rect x="246" y="98" width="6" height="2"/><rect x="262" y="98" width="6" height="2"/>
+                                </g>
+                                <g>
+                                    <circle cx="92" cy="90.5" r="5.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+                                    <circle cx="92" cy="90.5" r="2" fill="url(#rivetGrad)"/>
+                                    <circle cx="127" cy="90.5" r="5.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+                                    <circle cx="127" cy="90.5" r="2" fill="url(#rivetGrad)"/>
+                                    <circle cx="162" cy="90.5" r="5.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+                                    <circle cx="162" cy="90.5" r="2" fill="url(#rivetGrad)"/>
+                                    <circle cx="198" cy="90.5" r="5.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+                                    <circle cx="198" cy="90.5" r="2" fill="url(#rivetGrad)"/>
+                                    <circle cx="233" cy="90.5" r="5.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+                                    <circle cx="233" cy="90.5" r="2" fill="url(#rivetGrad)"/>
+                                    <circle cx="268" cy="90.5" r="5.2" fill="#0f172a" stroke="#94a3b8" stroke-width="1.6"/>
+                                    <circle cx="268" cy="90.5" r="2" fill="url(#rivetGrad)"/>
+                                </g>
+                            </g>
+                        </svg>
+                    </h1>
+                    <p class="text-[9px] mb-3 text-gray-300">ARROWS/WASD — движение<br><br>SPACE — огонь</p>
+                    <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+                        <button class="menu-btn armor-btn" style="margin-top:0;" onclick="startGame(1)">START LEVEL 1</button>
+                        <button class="menu-btn armor-btn" style="margin-top:0;" onclick="startGame(2)">START LEVEL 2</button>
+                        <button class="menu-btn armor-btn" style="margin-top:0;" onclick="startGame(3)">START LEVEL 3</button>
+                        <button class="menu-btn armor-btn" style="margin-top:0;" onclick="startGame(4)">START LEVEL 4</button>
+                    </div>
+                </div>
+
+                <div id="game-over-screen" class="hidden">
+                    <h1 class="text-3xl text-red-500 mb-4">GAME OVER</h1>
+                    <p id="final-score" class="text-sm mb-6"></p>
+                    <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+                        <button class="menu-btn" style="margin-top:0;" onclick="restartCurrentLevel()">RETRY LEVEL</button>
+                        <button class="menu-btn" style="margin-top:0;" onclick="showMainMenu()">MAIN MENU</button>
+                    </div>
+                </div>
+
+                <div id="victory-screen" class="hidden">
+                    <h1 class="text-2xl text-green-400 mb-4">STAGE CLEAR!</h1>
+                    <p id="victory-text" class="text-xs mb-6">Prize Collected!</p>
+                    <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+                        <button class="menu-btn armor-btn" id="next-lvl-btn" style="margin-top:0;" onclick="nextLevel()">PLAY NEXT</button>
+                        <button class="menu-btn armor-btn" style="margin-top:0;" onclick="showMainMenu()">MAIN MENU</button>
+                    </div>
+                </div>
+
+                <div id="pause-screen" class="hidden">
+                    <h1 class="text-3xl text-yellow-400 mb-4">PAUSED</h1>
+                    <div style="display:flex; flex-direction:column; gap:8px; align-items:center;">
+                        <button class="menu-btn" style="margin-top:0;" onclick="togglePause()">RESUME</button>
+                        <button class="menu-btn" style="margin-top:0;" onclick="quitToMainMenu()">MAIN MENU</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Сенсорное управление для мобильных устройств -->
+        <div class="controls">
+            <div class="d-pad">
+                <div class="btn btn-up" id="btn-up">↑</div>
+                <div class="btn btn-left" id="btn-left">←</div>
+                <div class="btn btn-right" id="btn-right">→</div>
+                <div class="btn btn-down" id="btn-down">↓</div>
+            </div>
+            <div class="action-pad">
+                <div class="btn btn-fire" id="btn-fire">FIRE</div>
+            </div>
+        </div>
+    </div>
+
+<script>
+// ==================== ПРОЦЕДУРНЫЙ ЗВУК (Tone.js) ====================
+let audioInitialized = false;
+let soundEnabled = true;
+let synth, bassSynth, metalSynth, armorClangSynth, armorRingSynth;
+let noiseCrack, noiseBoom, whistleSynth, planeNoise;
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+    const btn = document.getElementById('sound-btn');
+    if (btn) btn.innerText = soundEnabled ? 'SFX:ON' : 'SFX:OFF';
+}
+
+async function initAudio() {
+    if (audioInitialized || typeof Tone === 'undefined') return;
+    try {
+        await Tone.start();
+
+        // Основной мелодичный синтезатор (бонусы, старт, секреты)
+        synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        synth.set({
+            oscillator: { type: 'square' },
+            envelope: { attack: 0.008, decay: 0.12, sustain: 0.15, release: 0.12 }
+        });
+        synth.volume.value = -12;
+
+        // Глубокий бас для пушечных выстрелов и взрывов
+        bassSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.06,
+            octaves: 5,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.004, decay: 0.28, sustain: 0.02, release: 0.25 }
+        }).toDestination();
+        bassSynth.volume.value = -5;
+
+        // Металлический звон для рикошетов от стали
+        metalSynth = new Tone.Synth({
+            oscillator: { type: 'square' },
+            envelope: { attack: 0.002, decay: 0.08, sustain: 0, release: 0.05 }
+        }).toDestination();
+        metalSynth.volume.value = -14;
+
+        // Резонансный удар по танковой броне ("бдынь") — корпус + металлический обертон
+        armorClangSynth = new Tone.FMSynth({
+            harmonicity: 3.41,
+            modulationIndex: 14,
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.002, decay: 0.32, sustain: 0, release: 0.12 },
+            modulation: { type: 'square' },
+            modulationEnvelope: { attack: 0.002, decay: 0.16, sustain: 0, release: 0.08 }
+        }).toDestination();
+        armorClangSynth.volume.value = -6;
+
+        armorRingSynth = new Tone.FMSynth({
+            harmonicity: 5.13,
+            modulationIndex: 9,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.002, decay: 0.26, sustain: 0, release: 0.1 },
+            modulation: { type: 'triangle' },
+            modulationEnvelope: { attack: 0.001, decay: 0.1, sustain: 0, release: 0.05 }
+        }).toDestination();
+        armorRingSynth.volume.value = -10;
+
+        // Резкий треск выстрела и крошащегося кирпича
+        const crackFilter = new Tone.Filter(1200, 'bandpass').toDestination();
+        noiseCrack = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.003, decay: 0.11, sustain: 0 }
+        }).connect(crackFilter);
+        noiseCrack.volume.value = -10;
+
+        // Глубокий раскатистый грохот взрыва и авиабомбы
+        const boomFilter = new Tone.Filter(380, 'lowpass').toDestination();
+        noiseBoom = new Tone.NoiseSynth({
+            noise: { type: 'brown' },
+            envelope: { attack: 0.01, decay: 0.65, sustain: 0.04, release: 0.35 }
+        }).connect(boomFilter);
+        noiseBoom.volume.value = -4;
+
+        // Свист падающей авиабомбы
+        whistleSynth = new Tone.Synth({
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.06, decay: 0.9, sustain: 0.1, release: 0.15 }
+        }).toDestination();
+        whistleSynth.volume.value = -15;
+
+        // Гул пролетающего двухмоторного бомбардировщика
+        const planeFilter = new Tone.Filter(210, 'bandpass').toDestination();
+        planeNoise = new Tone.NoiseSynth({
+            noise: { type: 'pink' },
+            envelope: { attack: 0.5, decay: 1.8, sustain: 0.25, release: 0.8 }
+        }).connect(planeFilter);
+        planeNoise.volume.value = -12;
+
+        audioInitialized = true;
+    } catch (e) {
+        console.warn('Audio initialization skipped:', e);
+    }
+}
+
+function playShootSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        bassSynth.triggerAttackRelease('G2', '16n', now);
+        noiseCrack.triggerAttackRelease('32n', now);
+    } catch (e) {}
+}
+
+function playBrickHitSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        noiseCrack.triggerAttackRelease('16n', now);
+        bassSynth.triggerAttackRelease('C2', '32n', now);
+    } catch (e) {}
+}
+
+function playSteelHitSound(destroyed) {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        if (destroyed) {
+            metalSynth.triggerAttackRelease('A5', '16n', now);
+            bassSynth.triggerAttackRelease('E1', '8n', now);
+            noiseBoom.triggerAttackRelease('8n', now);
+        } else {
+            metalSynth.triggerAttackRelease('E6', '32n', now);
+            metalSynth.triggerAttackRelease('C6', '32n', now + 0.03);
+        }
+    } catch (e) {}
+}
+
+// Звук попадания снаряда в корпус танка — звонкий металлический «бдынь»
+function playTankHitSound(isArmoredBounce = false) {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        bassSynth.triggerAttackRelease(isArmoredBounce ? 'E2' : 'D2', '32n', now);
+        armorClangSynth.triggerAttackRelease(isArmoredBounce ? 'G#3' : 'F#3', '8n', now);
+        armorRingSynth.triggerAttackRelease(isArmoredBounce ? 'E4' : 'D4', '8n', now + 0.008);
+        noiseCrack.triggerAttackRelease('32n', now);
+    } catch (e) {}
+}
+
+function playExplosionSound(isBig, delay = 0) {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now() + delay;
+        if (isBig) {
+            bassSynth.triggerAttackRelease('C1', '4n', now);
+            noiseBoom.triggerAttackRelease('4n', now);
+            noiseCrack.triggerAttackRelease('8n', now + 0.04);
+        } else {
+            bassSynth.triggerAttackRelease('E2', '16n', now);
+            noiseCrack.triggerAttackRelease('16n', now);
+        }
+    } catch (e) {}
+}
+
+function playBombExplosionSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        bassSynth.triggerAttackRelease('A0', '2n', now);
+        noiseBoom.triggerAttackRelease('2n', now);
+        noiseCrack.triggerAttackRelease('4n', now + 0.03);
+    } catch (e) {}
+}
+
+function playBomberFlybySound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        planeNoise.triggerAttackRelease('2n', Tone.now());
+    } catch (e) {}
+}
+
+function playBombWhistleSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        whistleSynth.triggerAttack('A5', now);
+        whistleSynth.frequency.exponentialRampToValueAtTime(220, now + 0.95);
+        whistleSynth.triggerRelease(now + 1.0);
+    } catch (e) {}
+}
+
+function playStartMelody() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        synth.triggerAttackRelease('C4', '8n', now);
+        synth.triggerAttackRelease('E4', '8n', now + 0.16);
+        synth.triggerAttackRelease('G4', '8n', now + 0.32);
+        synth.triggerAttackRelease('C5', '4n', now + 0.48);
+    } catch (e) {}
+}
+
+function playPowerUpSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        synth.triggerAttackRelease('E5', '16n', now);
+        synth.triggerAttackRelease('G5', '16n', now + 0.07);
+        synth.triggerAttackRelease('C6', '8n', now + 0.14);
+    } catch (e) {}
+}
+
+function playSecretSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        synth.triggerAttackRelease('G4', '16n', now);
+        synth.triggerAttackRelease('B4', '16n', now + 0.08);
+        synth.triggerAttackRelease('D5', '16n', now + 0.16);
+        synth.triggerAttackRelease('G5', '4n', now + 0.24);
+    } catch (e) {}
+}
+
+function playRocketSound() {
+    if (!audioInitialized || !soundEnabled) return;
+    try {
+        const now = Tone.now();
+        noiseBoom.triggerAttackRelease('4n', now);
+        synth.triggerAttackRelease('G3', '8n', now);
+        synth.triggerAttackRelease('C3', '4n', now + 0.09);
+    } catch (e) {}
+}
+
+// ==================== НАСТРОЙКИ ИГРЫ И КОНСТАНТЫ ====================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const TILE_SIZE = 32;
+const COLS = 13;
+const ROWS = 13;
+const WIDTH = COLS * TILE_SIZE;
+const HEIGHT = ROWS * TILE_SIZE;
+
+const UP = 0, RIGHT = 1, DOWN = 2, LEFT = 3;
+const EMPTY = 0, BRICK = 1, STEEL = 2, BASE = 3, WATER = 4, SAND = 5;
+
+let gameState = 'START';
+let isPaused = false;
+let currentLevel = 1;
+let score = 0;
+let lives = 3;
+let enemiesToSpawn = 5;
+let enemiesSpawnedCount = 0;
+let spawnTimer = 0;
+let enemiesKilled = 0;
+let lastTime = 0;
+let frameCount = 0;
+let spaceWasPressed = false;
+let prizeEagle = null;
+let levelWon = false;
+
+// Глобальные эффекты и события
+let screenShake = 0;
+let freezeTimer = 0;
+let fortressTimer = 0;
+let bomberCooldown = 900;
+
+let player = null;
+let enemies = [];
+let bullets = [];
+let rockets = [];
+let blocks = [];
+let explosions = [];
+let particles = [];
+let floatingTexts = [];
+let decals = [];
+let powerUps = [];
+let bombers = [];
+let fallingBombs = [];
+let baseInstance = null;
+
+const keys = {
+    ArrowUp: false, w: false, W: false,
+    ArrowDown: false, s: false, S: false,
+    ArrowLeft: false, a: false, A: false,
+    ArrowRight: false, d: false, D: false,
+    Space: false, ' ': false,
+    p: false, P: false, Escape: false
+};
+
+// ==================== ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ОКРУЖЕНИЯ ====================
+const textures = {};
+
+function createProceduralTextures() {
+    // 1. Текстура грунта поля боя (416x416)
+    const ground = document.createElement('canvas');
+    ground.width = WIDTH;
+    ground.height = HEIGHT;
+    const gctx = ground.getContext('2d');
+    gctx.fillStyle = '#191d20';
+    gctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Пятна тёмной земли и мелкая галька
+    let seed = 1337;
+    const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+    };
+
+    for (let i = 0; i < 420; i++) {
+        const x = rand() * WIDTH;
+        const y = rand() * HEIGHT;
+        const r = 1 + rand() * 3.5;
+        gctx.fillStyle = rand() > 0.5 ? 'rgba(34, 40, 44, 0.45)' : 'rgba(10, 12, 14, 0.45)';
+        gctx.fillRect(x, y, r, r);
+    }
+
+    // Еле заметная тактическая сетка плиток
+    gctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+    gctx.lineWidth = 1;
+    for (let c = 0; c <= COLS; c++) {
+        gctx.beginPath();
+        gctx.moveTo(c * TILE_SIZE + 0.5, 0);
+        gctx.lineTo(c * TILE_SIZE + 0.5, HEIGHT);
+        gctx.stroke();
+    }
+    for (let r = 0; r <= ROWS; r++) {
+        gctx.beginPath();
+        gctx.moveTo(0, r * TILE_SIZE + 0.5);
+        gctx.lineTo(WIDTH, r * TILE_SIZE + 0.5);
+        gctx.stroke();
+    }
+    textures.ground = ground;
+
+    // 2. Текстура кирпичной кладки (32x32)
+    const brick = document.createElement('canvas');
+    brick.width = TILE_SIZE;
+    brick.height = TILE_SIZE;
+    const bctx = brick.getContext('2d');
+    bctx.fillStyle = '#31140a';
+    bctx.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+
+    const rowH = 8;
+    const colW = 16;
+    const tones = ['#a8381b', '#bc4422', '#9e3116', '#c54e29'];
+    for (let r = 0; r < 4; r++) {
+        const y = r * rowH;
+        const offset = (r % 2 === 0) ? 0 : -8;
+        for (let c = 0; c < 3; c++) {
+            const x = offset + c * colW;
+            const drawX = Math.max(0, x);
+            const drawW = Math.min(TILE_SIZE - drawX, colW - (drawX - x));
+            if (drawW > 1) {
+                bctx.fillStyle = tones[(r * 3 + c) % tones.length];
+                bctx.fillRect(drawX, y + 1, drawW - 1, rowH - 2);
+                // Верхний и левый блик
+                bctx.fillStyle = '#e56f46';
+                bctx.fillRect(drawX, y + 1, drawW - 1, 1);
+                bctx.fillRect(drawX, y + 1, 1, rowH - 2);
+                // Нижняя и правая тень
+                bctx.fillStyle = '#6b1e0a';
+                bctx.fillRect(drawX, y + rowH - 2, drawW - 1, 1);
+                bctx.fillRect(drawX + drawW - 2, y + 1, 1, rowH - 2);
+                // Фактурная крошка на кирпиче
+                bctx.fillStyle = 'rgba(0,0,0,0.18)';
+                bctx.fillRect(drawX + 3, y + 3, 2, 1);
+                if (drawW > 9) bctx.fillRect(drawX + 8, y + 4, 2, 1);
+            }
+        }
+    }
+    textures.brick = brick;
+
+    // 3. Текстура стальной бронестены (32x32)
+    const steel = document.createElement('canvas');
+    steel.width = TILE_SIZE;
+    steel.height = TILE_SIZE;
+    const sctx = steel.getContext('2d');
+    const grad = sctx.createLinearGradient(0, 0, TILE_SIZE, TILE_SIZE);
+    grad.addColorStop(0, '#cbd5e1');
+    grad.addColorStop(0.5, '#94a3b8');
+    grad.addColorStop(1, '#64748b');
+    sctx.fillStyle = grad;
+    sctx.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+
+    // Фаски бронеплиты
+    sctx.fillStyle = '#f8fafc';
+    sctx.beginPath(); sctx.moveTo(0, 0); sctx.lineTo(32, 0); sctx.lineTo(28, 4); sctx.lineTo(4, 4); sctx.fill();
+    sctx.beginPath(); sctx.moveTo(0, 0); sctx.lineTo(0, 32); sctx.lineTo(4, 28); sctx.lineTo(4, 4); sctx.fill();
+
+    sctx.fillStyle = '#334155';
+    sctx.beginPath(); sctx.moveTo(32, 32); sctx.lineTo(0, 32); sctx.lineTo(4, 28); sctx.lineTo(28, 28); sctx.fill();
+    sctx.beginPath(); sctx.moveTo(32, 32); sctx.lineTo(32, 0); sctx.lineTo(28, 4); sctx.lineTo(28, 28); sctx.fill();
+
+    // Центральная вставка с диагональным швом
+    sctx.fillStyle = '#cbd5e1';
+    sctx.fillRect(6, 6, 20, 20);
+    sctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+    sctx.lineWidth = 1;
+    sctx.strokeRect(6.5, 6.5, 19, 19);
+    sctx.beginPath(); sctx.moveTo(6, 16); sctx.lineTo(26, 16); sctx.stroke();
+    sctx.beginPath(); sctx.moveTo(16, 6); sctx.lineTo(16, 26); sctx.stroke();
+
+    // Заклёпки по углам
+    const rivets = [[4, 4], [26, 4], [4, 26], [26, 26]];
+    for (let [rx, ry] of rivets) {
+        sctx.fillStyle = '#1e293b';
+        sctx.fillRect(rx, ry, 2.5, 2.5);
+        sctx.fillStyle = '#f1f5f9';
+        sctx.fillRect(rx, ry, 1, 1);
+    }
+    textures.steel = steel;
+
+    // 4. Текстура песка (32x32)
+    const sand = document.createElement('canvas');
+    sand.width = TILE_SIZE;
+    sand.height = TILE_SIZE;
+    const dctx = sand.getContext('2d');
+    dctx.fillStyle = '#d39c58';
+    dctx.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+
+    // Барханные волны
+    dctx.fillStyle = '#e6b676';
+    dctx.fillRect(2, 5, 11, 2);
+    dctx.fillRect(17, 13, 12, 2);
+    dctx.fillRect(5, 23, 13, 2);
+
+    dctx.fillStyle = '#b47b3a';
+    dctx.fillRect(4, 7, 9, 2);
+    dctx.fillRect(19, 15, 10, 2);
+    dctx.fillRect(7, 25, 11, 2);
+
+    // Песчинки
+    for (let i = 0; i < 35; i++) {
+        const px = Math.floor(rand() * TILE_SIZE);
+        const py = Math.floor(rand() * TILE_SIZE);
+        dctx.fillStyle = rand() > 0.5 ? '#f2cc95' : '#8f5920';
+        dctx.fillRect(px, py, 1.5, 1.5);
+    }
+    textures.sand = sand;
+}
+
+// ==================== КАРТЫ УРОВНЕЙ ====================
+const level1 = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,1,1,0,1,1,0,1,1,0,1,1,0],
+    [0,1,1,5,1,1,0,1,1,5,1,1,0],
+    [0,1,1,0,1,1,0,1,1,0,1,1,0],
+    [0,1,1,0,1,1,2,1,1,0,1,1,0],
+    [0,0,0,5,0,0,0,0,0,5,0,0,0],
+    [0,1,1,0,1,1,0,1,1,0,1,1,0],
+    [0,1,1,0,1,1,0,1,1,0,1,1,0],
+    [0,0,0,0,5,5,0,5,5,0,0,0,0],
+    [1,1,0,1,1,1,0,1,1,1,0,1,1],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [0,1,1,0,1,1,1,1,1,0,1,1,0],
+    [0,1,1,0,0,3,3,3,0,0,1,1,0]
+];
+
+const level2 = [
+    [0,0,0,0,0,0,0,0,0,0,0,0,0],
+    [1,1,5,1,1,0,1,0,1,1,5,1,1],
+    [1,1,0,1,1,0,1,0,1,1,0,1,1],
+    [0,0,5,0,0,0,5,0,0,0,5,0,0],
+    [0,1,1,0,2,2,5,2,2,0,1,1,0],
+    [0,1,1,0,1,1,5,1,1,0,1,1,0],
+    [0,0,0,5,5,5,0,5,5,5,0,0,0],
+    [1,1,0,1,1,1,0,1,1,1,0,1,1],
+    [1,1,0,1,1,1,0,1,1,1,0,1,1],
+    [0,0,0,0,5,5,0,5,5,0,0,0,0],
+    [0,1,1,0,1,1,1,1,1,0,1,1,0],
+    [0,1,1,0,1,1,1,1,1,0,1,1,0],
+    [0,1,1,0,0,3,3,3,0,0,1,1,0]
+];
+
+const level3 = [
+    [0,0,0,5,5,0,0,0,5,5,0,0,0],
+    [2,2,0,1,1,5,2,5,1,1,0,2,2],
+    [1,1,0,1,1,5,2,5,1,1,0,1,1],
+    [1,1,5,5,5,0,5,0,5,5,5,1,1],
+    [0,5,5,1,1,2,2,2,1,1,5,5,0],
+    [1,1,0,1,1,2,2,2,1,1,0,1,1],
+    [1,1,0,0,5,5,5,5,5,0,0,1,1],
+    [1,1,0,1,1,0,1,0,1,1,0,1,1],
+    [2,2,0,1,1,0,1,0,1,1,0,2,2],
+    [0,0,0,0,0,0,5,0,0,0,0,0,0],
+    [0,1,1,0,1,1,1,1,1,0,1,1,0],
+    [0,1,1,0,1,2,2,2,1,0,1,1,0],
+    [0,1,1,0,0,3,3,3,0,0,1,1,0]
+];
+
+const level4 = [
+    [0,0,0,5,5,0,0,0,5,5,0,0,0],
+    [0,1,1,5,1,1,5,1,1,5,1,1,0],
+    [0,1,1,5,1,1,5,1,1,5,1,1,0],
+    [0,0,5,5,0,0,5,0,0,5,5,0,0],
+    [4,4,5,5,4,4,4,4,4,5,5,4,4],
+    [4,4,5,5,4,4,4,4,4,5,5,4,4],
+    [0,0,5,5,0,0,5,0,0,5,5,0,0],
+    [0,1,1,5,2,2,0,2,2,5,1,1,0],
+    [0,1,1,5,1,1,0,1,1,5,1,1,0],
+    [0,0,0,5,0,0,0,0,0,5,0,0,0],
+    [0,1,1,0,1,1,1,1,1,0,1,1,0],
+    [0,1,1,0,1,2,2,2,1,0,1,1,0],
+    [0,1,1,0,0,3,3,3,0,0,1,1,0]
+];
+
+function getLevelMap() {
+    if (currentLevel === 1) return level1;
+    if (currentLevel === 2) return level2;
+    if (currentLevel === 3) return level3;
+    return level4;
+}
+
+function getEnemiesForLevel() {
+    if (currentLevel === 1) return 5;
+    if (currentLevel === 2) return 10;
+    if (currentLevel === 3) return 20;
+    return 25;
+}
+
+// Координаты секретных кирпичных тайников на каждом уровне
+function getSecretCoordsForLevel() {
+    if (currentLevel === 1) return [{ c: 1, r: 3 }, { c: 11, r: 6 }];
+    if (currentLevel === 2) return [{ c: 0, r: 7 }, { c: 12, r: 1 }];
+    if (currentLevel === 3) return [{ c: 1, r: 5 }, { c: 11, r: 5 }];
+    return [{ c: 2, r: 8 }, { c: 10, r: 2 }];
+}
+
+// ==================== ЭФФЕКТЫ: ЧАСТИЦЫ, ДЕКАЛИ, ТЕКСТ ====================
+class Particle {
+    constructor(x, y, vx, vy, size, color, life, type = 'brickShard') {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.size = size;
+        this.color = color;
+        this.life = life;
+        this.maxLife = life;
+        this.type = type;
+        this.rot = Math.random() * Math.PI * 2;
+        this.vRot = (Math.random() - 0.5) * 0.25;
+    }
+
+    update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.rot += this.vRot;
+        if (this.type === 'brickShard' || this.type === 'steelSplinter' || this.type === 'waterDrop') {
+            this.vx *= 0.94;
+            this.vy *= 0.94;
+        } else if (this.type === 'dust' || this.type === 'smoke' || this.type === 'blackSmoke') {
+            this.vx *= 0.96;
+            this.vy *= 0.96;
+            if (this.type === 'smoke' || this.type === 'blackSmoke') {
+                this.vy -= 0.015;
+            }
+            this.size += this.type === 'blackSmoke' ? 0.16 : 0.12;
+        } else if (this.type === 'engineFire') {
+            this.vx *= 0.94;
+            this.vy -= 0.03;
+            this.size = Math.max(0.5, this.size - 0.12);
+        }
+        this.life--;
+    }
+
+    draw() {
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rot);
+        ctx.fillStyle = this.color;
+        if (
+            this.type === 'dust' ||
+            this.type === 'smoke' ||
+            this.type === 'blackSmoke' ||
+            this.type === 'fire' ||
+            this.type === 'engineFire' ||
+            this.type === 'waterDrop'
+        ) {
+            ctx.beginPath();
+            ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size * 0.7);
+        }
+        ctx.restore();
+    }
+}
+
+class FloatingText {
+    constructor(x, y, text, color = '#facc15') {
+        this.x = x;
+        this.y = y;
+        this.text = text;
+        this.color = color;
+        this.life = 55;
+        this.maxLife = 55;
+    }
+
+    update() {
+        this.y -= 0.45;
+        this.life--;
+    }
+
+    draw() {
+        const alpha = Math.max(0, this.life / this.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = '8px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#000';
+        ctx.fillText(this.text, this.x + 1, this.y + 1);
+        ctx.fillStyle = this.color;
+        ctx.fillText(this.text, this.x, this.y);
+        ctx.restore();
+    }
+}
+
+function spawnFloatingText(x, y, text, color = '#facc15') {
+    const clampedX = Math.max(36, Math.min(WIDTH - 36, x));
+    const clampedY = Math.max(18, Math.min(HEIGHT - 12, y));
+    floatingTexts.push(new FloatingText(clampedX, clampedY, text, color));
+}
+
+function addScorchDecal(x, y, radius) {
+    decals.push({ type: 'scorch', x, y, r: radius, alpha: 0.65 });
+    if (decals.length > 90) decals.shift();
+}
+
+function addTrackMark(x, y, angle, onSand) {
+    decals.push({
+        type: 'track',
+        x,
+        y,
+        angle,
+        color: onSand ? 'rgba(120, 74, 24, 0.35)' : 'rgba(8, 10, 12, 0.28)',
+        alpha: 1
+    });
+    if (decals.length > 90) decals.shift();
+}
+
+function spawnDebris(x, y, kind, count = 8) {
+    for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 0.8 + Math.random() * 2.6;
+        const vx = Math.cos(ang) * spd;
+        const vy = Math.sin(ang) * spd;
+
+        if (kind === 'brick') {
+            const colors = ['#c2410c', '#9a3412', '#e86a43', '#7c2d12'];
+            particles.push(new Particle(x, y, vx, vy, 2.5 + Math.random() * 2.5, colors[i % colors.length], 20 + Math.random() * 14, 'brickShard'));
+            if (i % 2 === 0) {
+                particles.push(new Particle(x, y, vx * 0.4, vy * 0.4, 2 + Math.random() * 2, 'rgba(180, 120, 90, 0.55)', 22 + Math.random() * 12, 'dust'));
+            }
+        } else if (kind === 'steel') {
+            const colors = ['#fef08a', '#f8fafc', '#38bdf8', '#94a3b8'];
+            particles.push(new Particle(x, y, vx * 1.35, vy * 1.35, 1.8 + Math.random() * 2, colors[i % colors.length], 14 + Math.random() * 10, 'steelSplinter'));
+        } else if (kind === 'tank') {
+            const colors = ['#f97316', '#facc15', '#475569', '#1e293b'];
+            particles.push(new Particle(x, y, vx * 1.2, vy * 1.2, 2.5 + Math.random() * 3, colors[i % colors.length], 24 + Math.random() * 18, i % 3 === 0 ? 'fire' : 'steelSplinter'));
+            if (i % 2 === 0) {
+                particles.push(new Particle(x, y, vx * 0.35, vy * 0.35 - 0.3, 3 + Math.random() * 2.5, 'rgba(30, 32, 36, 0.72)', 32 + Math.random() * 18, 'blackSmoke'));
+            }
+        } else if (kind === 'bomb') {
+            const colors = ['#ef4444', '#f97316', '#facc15', '#78350f', '#334155'];
+            particles.push(new Particle(x, y, vx * 1.8, vy * 1.8, 3 + Math.random() * 4, colors[i % colors.length], 30 + Math.random() * 22, i % 3 === 0 ? 'fire' : 'brickShard'));
+            particles.push(new Particle(x, y, vx * 0.5, vy * 0.5 - 0.25, 4 + Math.random() * 3, 'rgba(40, 35, 30, 0.75)', 40 + Math.random() * 20, 'blackSmoke'));
+        } else if (kind === 'water') {
+            particles.push(new Particle(x, y, vx * 0.8, vy * 0.8, 2 + Math.random() * 2, '#bae6fd', 14 + Math.random() * 10, 'waterDrop'));
+        }
+    }
+}
+
+// ==================== БЛОКИ ОКРУЖЕНИЯ ====================
+class Block {
+    constructor(c, r, type) {
+        this.col = c;
+        this.row = r;
+        this.x = c * TILE_SIZE;
+        this.y = r * TILE_SIZE;
+        this.width = TILE_SIZE;
+        this.height = TILE_SIZE;
+        this.type = type;
+        this.intact = true;
+        this.hasPowerUp = false;
+        this.isSecret = false;
+        this.hasCrater = false; // Воронка на песке после авиабомбы
+
+        if (this.type === BRICK || this.type === STEEL) {
+            this.sub = [[true, true], [true, true]];
+        }
+    }
+
+    draw() {
+        if (!this.intact) return;
+
+        if (this.type === BRICK || this.type === STEEL) {
+            ctx.save();
+            ctx.beginPath();
+            let hasActive = false;
+            for (let sr = 0; sr < 2; sr++) {
+                for (let sc = 0; sc < 2; sc++) {
+                    if (this.sub[sr][sc]) {
+                        ctx.rect(this.x + sc * 16, this.y + sr * 16, 16, 16);
+                        hasActive = true;
+                    }
+                }
+            }
+            if (!hasActive) {
+                ctx.restore();
+                return;
+            }
+            ctx.clip();
+
+            if (this.type === BRICK) {
+                ctx.drawImage(textures.brick, this.x, this.y);
+                // Лёгкий золотистый отблеск на секретном блоке
+                if (this.isSecret) {
+                    const pulse = (Math.sin(frameCount * 0.08 + this.col) + 1) * 0.5;
+                    ctx.fillStyle = `rgba(250, 204, 21, ${0.08 + pulse * 0.16})`;
+                    ctx.fillRect(this.x, this.y, this.width, this.height);
+                    if (pulse > 0.72) {
+                        ctx.fillStyle = '#fef08a';
+                        ctx.fillRect(this.x + 14, this.y + 14, 3, 3);
+                    }
+                }
+            } else {
+                ctx.drawImage(textures.steel, this.x, this.y);
+            }
+            ctx.restore();
+        } else if (this.type === WATER) {
+            // Глубокая анимированная вода с бликами
+            ctx.fillStyle = '#0369a1';
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+
+            ctx.fillStyle = '#0284c7';
+            ctx.fillRect(this.x + 2, this.y + 2, this.width - 4, this.height - 4);
+
+            const wave1 = Math.sin(frameCount * 0.06 + this.col) * 3;
+            const wave2 = Math.cos(frameCount * 0.05 + this.row) * 3;
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(this.x + 5 + wave1, this.y + 8, 9, 2);
+            ctx.fillRect(this.x + 15 + wave2, this.y + 20, 10, 2);
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.7)';
+            ctx.fillRect(this.x + 8 + wave1, this.y + 8, 4, 1);
+            ctx.fillRect(this.x + 18 + wave2, this.y + 20, 4, 1);
+        } else if (this.type === SAND) {
+            ctx.drawImage(textures.sand, this.x, this.y);
+
+            // Глубокая воронка в песке после взрыва бомбы (дополнительно замедляет на 30%)
+            if (this.hasCrater) {
+                const cx = this.x + 16;
+                const cy = this.y + 16;
+                // Выброшенный светлый гребень песка по краям воронки
+                ctx.fillStyle = '#e7bd82';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Внешний склон воронки
+                ctx.fillStyle = '#8b5724';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 11.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Глубокое обожжённое дно кратера
+                ctx.fillStyle = '#3a220e';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Чёрная копоть в центре
+                ctx.fillStyle = 'rgba(15, 10, 8, 0.8)';
+                ctx.beginPath();
+                ctx.arc(cx + 1, cy + 1, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    }
+}
+
+class Base {
+    constructor(c, r) {
+        this.x = c * TILE_SIZE;
+        this.y = r * TILE_SIZE;
+        this.width = TILE_SIZE;
+        this.height = TILE_SIZE;
+        this.intact = true;
+    }
+
+    draw() {
+        if (this.intact) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(this.x, this.y, this.width, 2);
+            ctx.fillRect(this.x, this.y, 2, this.height);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(this.x, this.y + this.height - 2, this.width, 2);
+            ctx.fillRect(this.x + this.width - 2, this.y, 2, this.height);
+
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillRect(this.x + 4, this.y + 4, this.width - 8, this.height - 8);
+
+            // Золотая звезда штаба
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.moveTo(this.x + 16, this.y + 6);
+            ctx.lineTo(this.x + 19, this.y + 13);
+            ctx.lineTo(this.x + 26, this.y + 13);
+            ctx.lineTo(this.x + 20, this.y + 18);
+            ctx.lineTo(this.x + 22, this.y + 25);
+            ctx.lineTo(this.x + 16, this.y + 21);
+            ctx.lineTo(this.x + 10, this.y + 25);
+            ctx.lineTo(this.x + 12, this.y + 18);
+            ctx.lineTo(this.x + 6, this.y + 13);
+            ctx.lineTo(this.x + 13, this.y + 13);
+            ctx.closePath();
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(this.x + 4, this.y + 20, 8, 6);
+            ctx.fillRect(this.x + 18, this.y + 5, 10, 8);
+            ctx.fillStyle = '#1e3a8a';
+            ctx.fillRect(this.x + 12, this.y + 14, 6, 4);
+            ctx.fillStyle = '#7f1d1d';
+            ctx.beginPath();
+            ctx.arc(this.x + 16, this.y + 16, 8, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+}
+
+class Prize {
+    constructor(c, r) {
+        this.x = c * TILE_SIZE;
+        this.y = r * TILE_SIZE;
+        this.width = TILE_SIZE;
+        this.height = TILE_SIZE;
+        this.timer = 10 * 60;
+
+        blocks = blocks.filter(b => !(b.x === this.x && b.y === this.y && b.type !== SAND));
+    }
+
+    update() {
+        this.timer--;
+    }
+
+    draw() {
+        ctx.save();
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = '#f59e0b';
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(this.x + 2, this.y + 2, this.width - 4, this.height - 4);
+        ctx.restore();
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(this.x + 2, this.y + 2, this.width - 4, 2);
+        ctx.fillRect(this.x + 2, this.y + 2, 2, this.height - 4);
+
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(this.x + 8, this.y + 8, 16, 16);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(this.x + 12, this.y + 12, 8, 8);
+
+        const seconds = Math.ceil(this.timer / 60);
+        ctx.fillStyle = (seconds <= 3 && Math.floor(this.timer / 15) % 2 === 0) ? '#ef4444' : '#fff';
+        ctx.font = '10px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(seconds, this.x + 16, this.y - 5);
+    }
+}
+
+// ==================== БОНУСЫ (POWER-UPS) ====================
+class PowerUp {
+    constructor(c, r, type = 'shield', playerOnly = false) {
+        this.x = c * TILE_SIZE;
+        this.y = r * TILE_SIZE;
+        this.width = TILE_SIZE;
+        this.height = TILE_SIZE;
+        this.active = true;
+        // Типы: shield, shell, armor, double_shot, rocket, turbo, freeze, fortress, repair
+        this.type = type;
+        this.playerOnly = playerOnly;
+    }
+
+    drawCrateFrame(bgColor, borderColor) {
+        const pulse = Math.sin(frameCount * 0.12) * 1.2;
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(this.x + 5, this.y + 6, this.width - 8, this.height - 8);
+
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(this.x + 4, this.y + 4 + pulse * 0.3, this.width - 8, this.height - 8);
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x + 4.5, this.y + 4.5 + pulse * 0.3, this.width - 9, this.height - 9);
+    }
+
+    draw() {
+        if (!this.active) return;
+
+        ctx.save();
+        const cx = this.x + this.width / 2;
+        const cy = this.y + this.height / 2;
+
+        if (this.type === 'shield') {
+            this.drawCrateFrame('#854d0e', '#fbbf24');
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(cx - 2, cy - 8, 4, 16);
+            ctx.fillRect(cx - 8, cy - 2, 16, 4);
+        } else if (this.type === 'shell') {
+            this.drawCrateFrame('#15803d', '#86efac');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.moveTo(0, -7);
+            ctx.lineTo(4, -2);
+            ctx.lineTo(4, 6);
+            ctx.lineTo(-4, 6);
+            ctx.lineTo(-4, -2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(-1.5, -1, 3, 5);
+        } else if (this.type === 'armor') {
+            this.drawCrateFrame('#334155', '#cbd5e1');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.moveTo(0, -6);
+            ctx.lineTo(6, -2);
+            ctx.lineTo(4, 6);
+            ctx.lineTo(-4, 6);
+            ctx.lineTo(-6, -2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-1.5, -1, 3, 5);
+        } else if (this.type === 'double_shot') {
+            this.drawCrateFrame('#7f1d1d', '#f87171');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-5, -6, 3, 12);
+            ctx.fillRect(2, -6, 3, 12);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(-6, -8, 5, 2);
+            ctx.fillRect(1, -8, 5, 2);
+        } else if (this.type === 'rocket') {
+            this.drawCrateFrame('#450a0a', '#f97316');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(0, -8);
+            ctx.lineTo(4, -3);
+            ctx.lineTo(-4, -3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(-3, -3, 6, 7);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-5, 2, 2, 3);
+            ctx.fillRect(3, 2, 2, 3);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(-2, 4, 4, 3);
+        } else if (this.type === 'turbo') {
+            // Бонус «Турбо» — молния ускорения
+            this.drawCrateFrame('#9a3412', '#facc15');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.moveTo(2, -8);
+            ctx.lineTo(-5, 1);
+            ctx.lineTo(0, 1);
+            ctx.lineTo(-2, 8);
+            ctx.lineTo(5, -1);
+            ctx.lineTo(0, -1);
+            ctx.closePath();
+            ctx.fill();
+        } else if (this.type === 'freeze') {
+            // Бонус «Заморозка» — снежинка/кристалл
+            this.drawCrateFrame('#0c4a6e', '#38bdf8');
+            ctx.translate(cx, cy);
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, -7); ctx.lineTo(0, 7);
+            ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
+            ctx.moveTo(-5, -5); ctx.lineTo(5, 5);
+            ctx.moveTo(5, -5); ctx.lineTo(-5, 5);
+            ctx.stroke();
+        } else if (this.type === 'fortress') {
+            // Бонус «Крепость» — укрепление штаба сталью
+            this.drawCrateFrame('#1e293b', '#94a3b8');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(-7, -2, 14, 8);
+            ctx.fillRect(-7, -6, 3, 4);
+            ctx.fillRect(-1.5, -6, 3, 4);
+            ctx.fillRect(4, -6, 3, 4);
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-2, 1, 4, 5);
+        } else if (this.type === 'repair') {
+            // Бонус «Ремкомплект» — дополнительная жизнь + броня
+            this.drawCrateFrame('#14532d', '#4ade80');
+            ctx.translate(cx, cy);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-2.5, -7, 5, 14);
+            ctx.fillRect(-7, -2.5, 14, 5);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-1.5, -5.5, 3, 11);
+            ctx.fillRect(-5.5, -1.5, 11, 3);
+        }
+
+        ctx.restore();
+    }
+}
+
+// ==================== АВИАУДАР: БОМБАРДИРОВЩИК И БОМБА ====================
+class FallingBomb {
+    constructor(targetX, targetY) {
+        this.targetX = targetX;
+        this.targetY = targetY;
+        this.timer = 75;
+        this.maxTimer = 75;
+        this.exploded = false;
+    }
+
+    update() {
+        this.timer--;
+        if (this.timer <= 0 && !this.exploded) {
+            this.exploded = true;
+            detonateAirBomb(this.targetX, this.targetY);
+        }
+    }
+
+    draw() {
+        if (this.exploded) return;
+        const progress = 1 - this.timer / this.maxTimer;
+
+        // Пульсирующий прицел сброса на земле
+        ctx.save();
+        const pulse = 1 + Math.sin(frameCount * 0.35) * 0.12;
+        const radius = (28 - progress * 10) * pulse;
+        ctx.strokeStyle = `rgba(239, 68, 68, ${0.45 + progress * 0.5})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.targetX, this.targetY, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(this.targetX - 10, this.targetY);
+        ctx.lineTo(this.targetX + 10, this.targetY);
+        ctx.moveTo(this.targetX, this.targetY - 10);
+        ctx.lineTo(this.targetX, this.targetY + 10);
+        ctx.stroke();
+
+        // Падающая сверху тень и корпус авиабомбы
+        const heightOffset = (1 - progress) * 140;
+        const bombScale = 1.6 - progress * 0.85;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(this.targetX, this.targetY, 5 + progress * 4, 3 + progress * 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.translate(this.targetX, this.targetY - heightOffset);
+        ctx.scale(bombScale, bombScale);
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 4, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-3, -9, 6, 3);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-5, -10, 10, 2);
+        ctx.restore();
+    }
+}
+
+class Bomber {
+    constructor() {
+        const fromLeft = Math.random() < 0.5;
+        this.y = 48 + Math.random() * (HEIGHT - 128);
+        this.x = fromLeft ? -70 : WIDTH + 70;
+        this.vx = fromLeft ? 2.6 : -2.6;
+        this.dir = fromLeft ? 1 : -1;
+
+        // Случайная точка сброса, избегая прямого попадания в клетку штаба (6, 12)
+        let dropCol = 1 + Math.floor(Math.random() * (COLS - 2));
+        let dropRow = Math.max(1, Math.min(ROWS - 3, Math.floor(this.y / TILE_SIZE)));
+        if (dropCol >= 5 && dropCol <= 7 && dropRow >= 11) {
+            dropRow = 8;
+        }
+        this.dropX = dropCol * TILE_SIZE + 16;
+        this.dropY = dropRow * TILE_SIZE + 16;
+        this.dropped = false;
+        this.done = false;
+
+        playBomberFlybySound();
+    }
+
+    update() {
+        this.x += this.vx;
+
+        if (!this.dropped) {
+            const passed = (this.dir === 1 && this.x >= this.dropX) || (this.dir === -1 && this.x <= this.dropX);
+            if (passed) {
+                this.dropped = true;
+                fallingBombs.push(new FallingBomb(this.dropX, this.dropY));
+                playBombWhistleSound();
+            }
+        }
+
+        if ((this.dir === 1 && this.x > WIDTH + 90) || (this.dir === -1 && this.x < -90)) {
+            this.done = true;
+        }
+    }
+
+    draw() {
+        // Тень бомбардировщика на земле
+        ctx.save();
+        ctx.translate(this.x + 18, this.y + 28);
+        if (this.dir === -1) ctx.scale(-1, 1);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        this.drawSilhouette(ctx);
+        ctx.restore();
+
+        // Сам двухмоторный бомбардировщик в небе
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        if (this.dir === -1) ctx.scale(-1, 1);
+
+        // Крылья
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(8, -36);
+        ctx.lineTo(-6, -34);
+        ctx.lineTo(-10, 34);
+        ctx.lineTo(8, 36);
+        ctx.lineTo(14, 8);
+        ctx.lineTo(14, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Мотогондолы и вращающиеся пропеллеры
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(6, -18, 12, 6);
+        ctx.fillRect(6, 12, 12, 6);
+        const propSpin = (frameCount % 4 < 2) ? 7 : 3;
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.75)';
+        ctx.fillRect(18, -15 - propSpin, 2, propSpin * 2);
+        ctx.fillRect(18, 15 - propSpin, 2, propSpin * 2);
+
+        // Фюзеляж
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 26, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+
+        // Хвостовое оперение
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-28, -13, 8, 26);
+
+        // Остекление кабины пилотов
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(11, -3, 8, 6);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(13, -2, 4, 2);
+
+        // Опознавательные знаки на крыльях
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, -23, 3.2, 0, Math.PI * 2);
+        ctx.arc(0, 23, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    drawSilhouette(c) {
+        c.beginPath();
+        c.ellipse(0, 0, 24, 5.5, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillRect(-8, -34, 16, 68);
+        c.fillRect(-26, -12, 7, 24);
+    }
+}
+
+function detonateAirBomb(x, y) {
+    const blastRadius = 54;
+    screenShake = Math.max(screenShake, 12);
+    createExplosion(x, y, true, 1.8);
+    spawnDebris(x, y, 'bomb', 24);
+    addScorchDecal(x, y, 28);
+    playBombExplosionSound();
+
+    // Разрушает всё в радиусе взрыва, кроме воды и песка; в песке остаётся кратер
+    for (let b of blocks) {
+        if (!b.intact) continue;
+        const bx = b.x + 16;
+        const by = b.y + 16;
+        const dist = Math.hypot(bx - x, by - y);
+        if (dist <= blastRadius) {
+            if (b.type === WATER) {
+                spawnDebris(bx, by, 'water', 6);
+            } else if (b.type === SAND) {
+                b.hasCrater = true;
+            } else if (b.type === BRICK || b.type === STEEL) {
+                b.intact = false;
+                b.sub = [[false, false], [false, false]];
+                spawnDebris(bx, by, b.type === BRICK ? 'brick' : 'steel', 6);
+                if (b.hasPowerUp) {
+                    powerUps.push(new PowerUp(b.col, b.row, 'shield'));
+                }
+                if (b.isSecret) {
+                    triggerSecretBlock(b);
+                }
+            }
+        }
+    }
+
+    // Уничтожает все вражеские танки в зоне поражения
+    for (let e of enemies) {
+        if (e.dead) continue;
+        const ex = e.x + e.width / 2;
+        const ey = e.y + e.height / 2;
+        if (Math.hypot(ex - x, ey - y) <= blastRadius + 10) {
+            handleEnemyKilled(e, false);
+        }
+    }
+
+    // Попадание по игроку, если не успел увернуться
+    if (player && !player.dead) {
+        const px = player.x + player.width / 2;
+        const py = player.y + player.height / 2;
+        if (Math.hypot(px - x, py - y) <= blastRadius + 4) {
+            if (player.invulnerableTimer <= 0) {
+                if (player.hasArmor) {
+                    player.hasArmor = false;
+                    player.invulnerableTimer = 60;
+                    spawnFloatingText(px, py - 8, 'ARMOR LOST', '#cbd5e1');
+                } else {
+                    player.dead = true;
+                    createExplosion(px, py, true);
+                    spawnDebris(px, py, 'tank', 16);
+                    handlePlayerDeath();
+                }
+            }
+        }
+    }
+}
+
+// ==================== ТАНК (ИГРОК И ВРАГИ) ====================
+class Tank {
+    constructor(x, y, isPlayer, options = {}) {
+        this.size = 26;
+        this.x = x + (TILE_SIZE - this.size) / 2;
+        this.y = y + (TILE_SIZE - this.size) / 2;
+        this.width = this.size;
+        this.height = this.size;
+        this.isPlayer = isPlayer;
+        this.dir = isPlayer ? UP : DOWN;
+        this.targetDir = this.dir;
+        this.moveDir = this.dir;
+        this.angle = this.dirToAngle(this.dir);
+
+        // Типы вражеских танков: каждый 3-й — скоростной, каждый 4-й — бронированный
+        this.isFast = !isPlayer && Boolean(options.isFast);
+        this.isArmoredEnemy = !isPlayer && Boolean(options.isArmored);
+
+        const speedMultiplier = this.isFast ? 1.3 : 1.0;
+        this.maxSpeed = (isPlayer ? 2.02 : 1.5) * speedMultiplier;
+        this.baseMaxSpeed = this.maxSpeed;
+        this.speed = this.maxSpeed;
+        this.currentSpeed = 0;
+        this.acceleration = this.maxSpeed / 26;
+        this.deceleration = this.maxSpeed / 22;
+        this.turnSpeed = 0.078 * speedMultiplier;
+        this.baseTurnSpeed = this.turnSpeed;
+
+        this.hp = this.isArmoredEnemy ? 3 : 1;
+        this.maxHp = this.hp;
+        this.hitFlashTimer = 0;
+        this.recoil = 0;
+        this.muzzleFlashTimer = 0;
+        this.turboTimer = 0;
+        this.trackStep = 0;
+
+        this.color = isPlayer ? '#16a34a' : (this.isArmoredEnemy ? '#2563eb' : (this.isFast ? '#a855f7' : '#737373'));
+        this.cooldown = 0;
+        this.moving = false;
+        this.aiTimer = 45 + Math.random() * 60;
+        this.invulnerableTimer = 180;
+
+        // Улучшения
+        this.hasArmorPiercing = false;
+        this.hasArmor = false;
+        this.hasDoubleShot = false;
+        this.hasRocket = false;
+        this.barrelToggle = false;
+        this.killStreak = 0;
+        this.hasSpeedBoost = false;
+    }
+
+    dirToAngle(dir) {
+        if (dir === RIGHT) return Math.PI / 2;
+        if (dir === DOWN) return Math.PI;
+        if (dir === LEFT) return -Math.PI / 2;
+        return 0;
+    }
+
+    activateSpeedBoost() {
+        if (this.hasSpeedBoost) return;
+        this.hasSpeedBoost = true;
+        this.maxSpeed = this.baseMaxSpeed * 1.3;
+        this.speed = this.maxSpeed;
+        this.acceleration = this.maxSpeed / 26;
+        this.deceleration = this.maxSpeed / 22;
+        this.turnSpeed = this.baseTurnSpeed * 1.3;
+    }
+
+    // Проверка поверхности под танком: обычный песок (-30%) или кратер в песке (ещё -30%)
+    getTerrainInfo() {
+        let onSand = false;
+        let onCrater = false;
+        for (let b of blocks) {
+            if (b.intact && b.type === SAND && AABB(this, b)) {
+                onSand = true;
+                if (b.hasCrater) onCrater = true;
+            }
+        }
+        return { onSand, onCrater };
+    }
+
+    update() {
+        if (this.invulnerableTimer > 0) this.invulnerableTimer--;
+        if (this.hitFlashTimer > 0) this.hitFlashTimer--;
+        if (this.cooldown > 0) this.cooldown--;
+        if (this.recoil > 0) this.recoil = Math.max(0, this.recoil - 0.5);
+        if (this.muzzleFlashTimer > 0) this.muzzleFlashTimer--;
+        if (this.turboTimer > 0) this.turboTimer--;
+
+        // Эффекты повреждений бронированного танка: дым после 1-го попадания, пламя и чёрный дым после 2-го
+        if (this.isArmoredEnemy && this.hp < this.maxHp) {
+            const engineX = this.x + this.width / 2 - Math.sin(this.angle) * 9;
+            const engineY = this.y + this.height / 2 + Math.cos(this.angle) * 9;
+
+            if (this.hp === 2) {
+                if (frameCount % 7 === 0) {
+                    particles.push(new Particle(
+                        engineX + (Math.random() - 0.5) * 6,
+                        engineY + (Math.random() - 0.5) * 6,
+                        (Math.random() - 0.5) * 0.35,
+                        -0.4 - Math.random() * 0.3,
+                        2.6 + Math.random() * 1.4,
+                        'rgba(105, 112, 122, 0.72)',
+                        28 + Math.random() * 12,
+                        'smoke'
+                    ));
+                }
+            } else if (this.hp === 1) {
+                if (frameCount % 3 === 0) {
+                    particles.push(new Particle(
+                        engineX + (Math.random() - 0.5) * 6,
+                        engineY + (Math.random() - 0.5) * 6,
+                        (Math.random() - 0.5) * 0.45,
+                        -0.55 - Math.random() * 0.4,
+                        3.2 + Math.random() * 1.8,
+                        frameCount % 6 === 0 ? 'rgba(18, 18, 22, 0.88)' : 'rgba(38, 38, 44, 0.82)',
+                        34 + Math.random() * 16,
+                        'blackSmoke'
+                    ));
+                }
+                if (frameCount % 4 === 0) {
+                    const flameColors = ['#ef4444', '#f97316', '#facc15'];
+                    particles.push(new Particle(
+                        engineX + (Math.random() - 0.5) * 5,
+                        engineY + (Math.random() - 0.5) * 5,
+                        (Math.random() - 0.5) * 0.45,
+                        -0.35 - Math.random() * 0.35,
+                        2.4 + Math.random() * 1.2,
+                        flameColors[Math.floor(Math.random() * flameColors.length)],
+                        12 + Math.random() * 7,
+                        'engineFire'
+                    ));
+                }
+            }
+        }
+
+        // Заморозка вражеских танков
+        if (!this.isPlayer && freezeTimer > 0) {
+            this.moving = false;
+            this.currentSpeed = 0;
+            return;
+        }
+
+        const { onSand, onCrater } = this.getTerrainInfo();
+        let terrainFactor = 1.0;
+        if (onSand) terrainFactor *= 0.7;    // Песок: -30%
+        if (onCrater) terrainFactor *= 0.7;  // Воронка в песке: ещё -30%
+
+        const turboFactor = (this.turboTimer > 0) ? 1.35 : 1.0;
+        const speedFactor = terrainFactor * turboFactor;
+
+        const effectiveMaxSpeed = this.maxSpeed * speedFactor;
+        const effectiveAcceleration = this.acceleration * speedFactor;
+        const effectiveDeceleration = this.deceleration * speedFactor;
+        const effectiveTurnSpeed = this.turnSpeed * speedFactor;
+
+        let wantMove = false;
+        let desiredDir = this.targetDir;
+
+        if (this.isPlayer) {
+            if (keys.ArrowUp || keys.w || keys.W) { desiredDir = UP; wantMove = true; }
+            else if (keys.ArrowDown || keys.s || keys.S) { desiredDir = DOWN; wantMove = true; }
+            else if (keys.ArrowLeft || keys.a || keys.A) { desiredDir = LEFT; wantMove = true; }
+            else if (keys.ArrowRight || keys.d || keys.D) { desiredDir = RIGHT; wantMove = true; }
+
+            if (wantMove) this.targetDir = desiredDir;
+        } else {
+            wantMove = true;
+            this.aiTimer--;
+
+            if (Math.random() < 0.02) this.shoot();
+
+            if (this.aiTimer <= 0) {
+                this.targetDir = Math.floor(Math.random() * 4);
+                this.aiTimer = 60 + Math.random() * 80;
+            }
+        }
+
+        // Плавный разворот корпуса по кратчайшей дуге
+        let targetAngle = this.dirToAngle(this.targetDir);
+        let diff = targetAngle - this.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        let isTurning = Math.abs(diff) > 0.01;
+        if (isTurning) {
+            if (Math.abs(diff) <= effectiveTurnSpeed) {
+                this.angle = targetAngle;
+                this.dir = this.targetDir;
+                isTurning = false;
+            } else {
+                this.angle += Math.sign(diff) * effectiveTurnSpeed;
+                while (this.angle > Math.PI) this.angle -= Math.PI * 2;
+                while (this.angle < -Math.PI) this.angle += Math.PI * 2;
+            }
+        } else {
+            this.angle = targetAngle;
+            this.dir = this.targetDir;
+        }
+
+        if (this.isPlayer && (keys.Space || keys[' ']) && !isTurning) {
+            this.shoot();
+        }
+
+        // Инерционный разгон и торможение
+        if (wantMove && !isTurning) {
+            if (this.moveDir !== this.targetDir && this.currentSpeed > 0) {
+                this.currentSpeed = Math.max(0, this.currentSpeed - effectiveDeceleration);
+                if (this.currentSpeed === 0) this.moveDir = this.targetDir;
+            } else {
+                this.moveDir = this.targetDir;
+                if (this.currentSpeed > effectiveMaxSpeed) {
+                    this.currentSpeed = Math.max(effectiveMaxSpeed, this.currentSpeed - this.deceleration * 1.5);
+                } else {
+                    this.currentSpeed = Math.min(effectiveMaxSpeed, this.currentSpeed + effectiveAcceleration);
+                }
+            }
+        } else {
+            this.currentSpeed = Math.max(0, this.currentSpeed - effectiveDeceleration);
+        }
+
+        this.moving = (this.currentSpeed > 0.05) || isTurning;
+
+        let dx = 0;
+        let dy = 0;
+        if (this.currentSpeed > 0) {
+            if (this.moveDir === UP) dy = -this.currentSpeed;
+            if (this.moveDir === DOWN) dy = this.currentSpeed;
+            if (this.moveDir === LEFT) dx = -this.currentSpeed;
+            if (this.moveDir === RIGHT) dx = this.currentSpeed;
+        }
+
+        if (dx !== 0 || dy !== 0) {
+            const origX = this.x;
+            const origY = this.y;
+
+            const slideThreshold = 14;
+            let slideX = 0;
+            let slideY = 0;
+
+            if (dx !== 0) {
+                const targetY = Math.round(this.y / TILE_SIZE) * TILE_SIZE + (TILE_SIZE - this.size) / 2;
+                const diffY = targetY - this.y;
+                if (Math.abs(diffY) <= slideThreshold && Math.abs(diffY) > 0) {
+                    slideY = Math.sign(diffY) * Math.min(Math.abs(diffY), this.currentSpeed);
+                }
+            } else if (dy !== 0) {
+                const targetX = Math.round(this.x / TILE_SIZE) * TILE_SIZE + (TILE_SIZE - this.size) / 2;
+                const diffX = targetX - this.x;
+                if (Math.abs(diffX) <= slideThreshold && Math.abs(diffX) > 0) {
+                    slideX = Math.sign(diffX) * Math.min(Math.abs(diffX), this.currentSpeed);
+                }
+            }
+
+            this.x += dx + slideX;
+            this.y += dy + slideY;
+
+            if (this.checkCollision()) {
+                this.x = origX + slideX;
+                this.y = origY + slideY;
+
+                if (this.checkCollision() || (slideX === 0 && slideY === 0)) {
+                    this.x = origX;
+                    this.y = origY;
+                    this.currentSpeed = 0;
+
+                    if (!this.isPlayer) {
+                        let newDir = Math.floor(Math.random() * 4);
+                        if (newDir === this.targetDir) newDir = (this.targetDir + 2) % 4;
+                        this.targetDir = newDir;
+                        this.aiTimer = 60 + Math.random() * 60;
+                    }
+                }
+            } else {
+                // Следы от гусениц и пыль на песке / турбо-выхлоп
+                this.trackStep += this.currentSpeed;
+                if (this.trackStep >= 9) {
+                    this.trackStep = 0;
+                    addTrackMark(this.x + this.width / 2, this.y + this.height / 2, this.angle, onSand);
+                    if (onSand) {
+                        particles.push(new Particle(
+                            this.x + this.width / 2 - Math.sin(this.angle) * 10 + (Math.random() - 0.5) * 10,
+                            this.y + this.height / 2 + Math.cos(this.angle) * 10 + (Math.random() - 0.5) * 10,
+                            (Math.random() - 0.5) * 0.5,
+                            (Math.random() - 0.5) * 0.5,
+                            2.2,
+                            'rgba(217, 160, 91, 0.55)',
+                            18,
+                            'dust'
+                        ));
+                    }
+                }
+                if (this.turboTimer > 0 && frameCount % 3 === 0) {
+                    const ex = this.x + this.width / 2 - Math.sin(this.angle) * 13;
+                    const ey = this.y + this.height / 2 + Math.cos(this.angle) * 13;
+                    particles.push(new Particle(ex, ey, -dx * 0.4, -dy * 0.4, 2.5, frameCount % 6 === 0 ? '#facc15' : '#f97316', 11, 'fire'));
+                }
+            }
+        }
+
+        if (this.x < 0) { this.x = 0; this.currentSpeed = 0; if (!this.isPlayer) this.targetDir = RIGHT; }
+        if (this.x + this.width > WIDTH) { this.x = WIDTH - this.width; this.currentSpeed = 0; if (!this.isPlayer) this.targetDir = LEFT; }
+        if (this.y < 0) { this.y = 0; this.currentSpeed = 0; if (!this.isPlayer) this.targetDir = DOWN; }
+        if (this.y + this.height > HEIGHT) { this.y = HEIGHT - this.height; this.currentSpeed = 0; if (!this.isPlayer) this.targetDir = UP; }
+    }
+
+    checkCollision() {
+        for (let b of blocks) {
+            if (!b.intact || b.type === SAND) continue;
+
+            if (b.type === BRICK || b.type === STEEL) {
+                for (let sr = 0; sr < 2; sr++) {
+                    for (let sc = 0; sc < 2; sc++) {
+                        if (b.sub[sr][sc]) {
+                            const subRect = { x: b.x + sc * 16, y: b.y + sr * 16, width: 16, height: 16 };
+                            if (AABB(this, subRect)) return true;
+                        }
+                    }
+                }
+            } else {
+                if (AABB(this, b)) return true;
+            }
+        }
+        if (baseInstance && baseInstance.intact && AABB(this, baseInstance)) return true;
+
+        const allTanks = enemies.slice();
+        if (player) allTanks.push(player);
+
+        for (let t of allTanks) {
+            if (t !== this) {
+                const shrink = 2;
+                const myRect = { x: this.x + shrink, y: this.y + shrink, width: this.width - shrink * 2, height: this.height - shrink * 2 };
+                const tRect = { x: t.x + shrink, y: t.y + shrink, width: t.width - shrink * 2, height: t.height - shrink * 2 };
+                if (AABB(myRect, tRect)) return true;
+            }
+        }
+        return false;
+    }
+
+    shoot() {
+        let targetAngle = this.dirToAngle(this.targetDir);
+        let diff = targetAngle - this.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > 0.15) return;
+
+        if (this.cooldown <= 0) {
+            this.recoil = 3.5;
+            this.muzzleFlashTimer = 5;
+
+            if (this.isPlayer && this.hasRocket) {
+                this.hasRocket = false;
+                let rx = this.x + this.width / 2 - 4;
+                let ry = this.y + this.height / 2 - 4;
+                if (this.dir === UP) ry = this.y - 14;
+                if (this.dir === DOWN) ry = this.y + this.height + 6;
+                if (this.dir === LEFT) rx = this.x - 14;
+                if (this.dir === RIGHT) rx = this.x + this.width + 6;
+
+                rockets.push(new Rocket(rx, ry, this.dir));
+                this.cooldown = 30;
+                screenShake = Math.max(screenShake, 3);
+                playRocketSound();
+                return;
+            }
+
+            let bx = this.x + this.width / 2 - 2;
+            let by = this.y + this.height / 2 - 2;
+            const offset = this.hasDoubleShot ? (this.barrelToggle ? 4 : -4) : 0;
+
+            if (this.dir === UP) { by = this.y - 12; bx += offset; }
+            if (this.dir === DOWN) { by = this.y + this.height + 8; bx += offset; }
+            if (this.dir === LEFT) { bx = this.x - 12; by += offset; }
+            if (this.dir === RIGHT) { bx = this.x + this.width + 8; by += offset; }
+
+            bullets.push(new Bullet(bx, by, this.dir, this.isPlayer, this.hasArmorPiercing));
+
+            this.cooldown = this.hasDoubleShot ? 20 : 40;
+            if (this.hasDoubleShot) this.barrelToggle = !this.barrelToggle;
+            if (this.isPlayer) playShootSound();
+        }
+    }
+
+    draw() {
+        const w = this.width;
+        const h = this.height;
+        const hw = w / 2;
+        const hh = h / 2;
+
+        // Тень танка на земле
+        ctx.save();
+        ctx.translate(this.x + hw + 2.5, this.y + hh + 3);
+        ctx.rotate(this.angle);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(-hw, -hh, w, h);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(this.x + hw, this.y + hh);
+        ctx.rotate(this.angle);
+
+        // Цвет корпуса (бронированный танк меняет оттенок от урона)
+        let hullColor = this.color;
+        if (this.isArmoredEnemy) {
+            if (this.hitFlashTimer > 0 && Math.floor(this.hitFlashTimer / 2) % 2 === 0) {
+                hullColor = '#ffffff';
+            } else if (this.hp === 3) {
+                hullColor = '#2563eb';
+            } else if (this.hp === 2) {
+                hullColor = '#d97706';
+            } else {
+                hullColor = '#dc2626';
+            }
+        }
+
+        // Гусеницы с металлическими траками
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(-hw, -hh, 6, h);
+        ctx.fillRect(hw - 6, -hh, 6, h);
+
+        ctx.fillStyle = '#1e293b';
+        const treadOffset = (this.moving && frameCount % 8 < 4) ? 2 : 0;
+        for (let i = 0; i < h; i += 4) {
+            let ty = -hh + i + treadOffset;
+            if (ty > hh - 2) ty -= h;
+            ctx.fillRect(-hw, ty, 6, 2);
+            ctx.fillRect(hw - 6, ty, 6, 2);
+        }
+
+        if (this.hasArmor || this.isArmoredEnemy) {
+            // Усиленный корпус с накладной бронёй и заклёпками
+            ctx.fillStyle = hullColor;
+            ctx.fillRect(-hw + 1, -hh + 2, w - 2, h - 4);
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.fillRect(-hw + 1, -hh + 2, w - 2, 3.5);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+            ctx.fillRect(-hw + 1, hh - 5.5, w - 2, 3.5);
+
+            // Заклёпки и решётка заднего моторного отсека
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-hw + 3, -hh + 4, 2, 2);
+            ctx.fillRect(hw - 5, -hh + 4, 2, 2);
+            ctx.fillRect(-hw + 3, hh - 6, 2, 2);
+            ctx.fillRect(hw - 5, hh - 6, 2, 2);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fillRect(-5, hh - 8, 10, 1.5);
+            ctx.fillRect(-5, hh - 5.5, 10, 1.5);
+
+            // Визуальные повреждения бронированного танка после 1-го и 2-го попадания
+            if (this.isArmoredEnemy && this.hp < this.maxHp) {
+                // Вмятина, гарь и трещина от 1-го попадания
+                ctx.fillStyle = 'rgba(15, 12, 10, 0.72)';
+                ctx.beginPath();
+                ctx.arc(-4, -3, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(-6, -5);
+                ctx.lineTo(-2, -1);
+                ctx.lineTo(1, -2);
+                ctx.stroke();
+
+                // Подкопчённый моторный отсек
+                ctx.fillStyle = 'rgba(12, 10, 10, 0.55)';
+                ctx.fillRect(-6, hh - 9, 12, 6);
+
+                if (this.hp === 1) {
+                    // Дополнительная пробоина и трещины после 2-го попадания
+                    ctx.fillStyle = 'rgba(10, 8, 8, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(4, 1, 3.6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.beginPath();
+                    ctx.moveTo(2, -2);
+                    ctx.lineTo(6, 3);
+                    ctx.lineTo(3, 6);
+                    ctx.stroke();
+
+                    // Горящий задний моторный отсек с мерцающим пламенем
+                    const flick = Math.sin(frameCount * 0.65) * 1.3;
+                    ctx.save();
+                    ctx.shadowBlur = 8;
+                    ctx.shadowColor = '#f97316';
+                    ctx.fillStyle = '#991b1b';
+                    ctx.fillRect(-5, hh - 8.5, 10, 5);
+
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.ellipse(0, hh - 5.5, 5.2, 3.2 + flick * 0.4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.ellipse(-1.5, hh - 5, 3.2, 2.5 - flick * 0.3, 0, 0, Math.PI * 2);
+                    ctx.ellipse(2, hh - 5.5, 2.6, 2.2 + flick * 0.4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(0, hh - 5.5, 1.8 + Math.abs(flick) * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        } else if (this.isFast) {
+            // Клиновидный корпус скоростного танка
+            ctx.fillStyle = hullColor;
+            ctx.beginPath();
+            ctx.moveTo(-4, -hh + 1);
+            ctx.lineTo(4, -hh + 1);
+            ctx.lineTo(hw - 5, hh - 2);
+            ctx.lineTo(-hw + 5, hh - 2);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-hw + 6, hh - 3);
+            ctx.lineTo(-4, -hh + 2);
+            ctx.lineTo(4, -hh + 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(4, -hh + 2);
+            ctx.lineTo(hw - 6, hh - 3);
+            ctx.lineTo(-hw + 6, hh - 3);
+            ctx.stroke();
+        } else {
+            // Стандартный детализированный корпус
+            ctx.fillStyle = hullColor;
+            ctx.fillRect(-hw + 5, -hh + 2, w - 10, h - 4);
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+            ctx.fillRect(-hw + 5, -hh + 2, w - 10, 2.5);
+            ctx.fillRect(-hw + 5, -hh + 2, 2, h - 4);
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+            ctx.fillRect(-hw + 5, hh - 4.5, w - 10, 2.5);
+            ctx.fillRect(hw - 7, -hh + 2, 2, h - 4);
+
+            // Решётка двигателя сзади
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fillRect(-4, hh - 7, 8, 1.5);
+            ctx.fillRect(-4, hh - 4.8, 8, 1.5);
+        }
+
+        // Красный габаритный огонь при активной суперскорости (4 убийства подряд)
+        if (this.isPlayer && this.hasSpeedBoost) {
+            ctx.save();
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = '#ef4444';
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(0, hh - 3, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fecaca';
+            ctx.beginPath();
+            ctx.arc(0, hh - 3, 1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Орудийные стволы с отдачей
+        const rec = this.recoil;
+        if (this.hasDoubleShot) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-6, -hh - 12 + rec, 4, hh + 12 - rec);
+            ctx.fillRect(2, -hh - 12 + rec, 4, hh + 12 - rec);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(-4, -hh - 12 + rec, 2, hh + 12 - rec);
+            ctx.fillRect(4, -hh - 12 + rec, 2, hh + 12 - rec);
+
+            if (this.hasArmorPiercing) {
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(-7, -hh - 15 + rec, 6, 4);
+                ctx.fillRect(1, -hh - 15 + rec, 6, 4);
+            }
+        } else if (this.isFast) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-2, -hh - 7 + rec, 4, hh + 7 - rec);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, -hh - 7 + rec, 2, hh + 7 - rec);
+        } else {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(-2, -hh - 12 + rec, 4, hh + 12 - rec);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, -hh - 12 + rec, 2, hh + 12 - rec);
+
+            if (this.hasArmorPiercing) {
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(-3.5, -hh - 15 + rec, 7, 4);
+            }
+        }
+
+        // Дульная вспышка при выстреле
+        if (this.muzzleFlashTimer > 0) {
+            const flashY = this.isFast ? -hh - 10 : -hh - 15;
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(0, flashY, 3 + this.muzzleFlashTimer * 0.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(0, flashY - 2, 2 + this.muzzleFlashTimer * 0.4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Боеголовка готовой к пуску ракеты на стволе
+        if (this.isPlayer && this.hasRocket) {
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.moveTo(0, -hh - 18);
+            ctx.lineTo(4, -hh - 12);
+            ctx.lineTo(-4, -hh - 12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(-2, -hh - 12, 4, 3);
+        }
+
+        // Башня танка
+        ctx.beginPath();
+        if (this.isFast) {
+            ctx.arc(0, 1, 5.5, 0, Math.PI * 2);
+        } else if (typeof ctx.ellipse === 'function') {
+            ctx.ellipse(0, -1, 6.8, 9, 0, 0, Math.PI * 2);
+        } else {
+            ctx.arc(0, -1, 7, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = this.isPlayer ? '#15803d' : (this.isArmoredEnemy ? '#1e3a8a' : (this.isFast ? '#7e22ce' : '#525252'));
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Командирский люк
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(0, this.isFast ? 2 : 1.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.fillRect(-1.5, this.isFast ? 0.5 : 0, 1.5, 1.5);
+
+        // Энергетический щит неуязвимости
+        if (this.invulnerableTimer > 0 && Math.floor(this.invulnerableTimer / 8) % 2 === 0) {
+            ctx.beginPath();
+            ctx.arc(0, 0, 18, 0, Math.PI * 2);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        // Ледяная аура при заморозке врагов
+        if (!this.isPlayer && freezeTimer > 0) {
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(-hw - 1, -hh - 1, w + 2, h + 2);
+            ctx.strokeRect(-hw - 1, -hh - 1, w + 2, h + 2);
+        }
+
+        ctx.restore();
+
+        // Шкала прочности над бронированным танком
+        if (this.isArmoredEnemy && this.hp > 0) {
+            ctx.save();
+            const barW = 24;
+            const barX = this.x + (this.width - barW) / 2;
+            const barY = this.y - 6;
+            ctx.fillStyle = '#000';
+            ctx.fillRect(barX - 1, barY - 1, barW + 2, 4);
+            for (let i = 0; i < this.maxHp; i++) {
+                ctx.fillStyle = i < this.hp ? '#38bdf8' : '#334155';
+                ctx.fillRect(barX + i * 8, barY, 7, 2);
+            }
+            ctx.restore();
+        }
+    }
+}
+
+// ==================== СНАРЯДЫ, РАКЕТЫ И ВЗРЫВЫ ====================
+function handleEnemyKilled(e, delayExplosion = false) {
+    e.dead = true;
+    const pts = e.isArmoredEnemy ? 300 : 100;
+    score += pts;
+    createExplosion(e.x + e.width / 2, e.y + e.height / 2, true);
+    spawnDebris(e.x + e.width / 2, e.y + e.height / 2, 'tank', 14);
+    addScorchDecal(e.x + e.width / 2, e.y + e.height / 2, 13);
+    spawnFloatingText(e.x + e.width / 2, e.y, `+${pts}`, '#facc15');
+    screenShake = Math.max(screenShake, 4);
+    playExplosionSound(true, delayExplosion ? 0.055 : 0);
+
+    // Бронированный танк оставляет бонус «Ракета»
+    if (e.isArmoredEnemy) {
+        const dropCol = Math.max(0, Math.min(COLS - 1, Math.round(e.x / TILE_SIZE)));
+        const dropRow = Math.max(0, Math.min(ROWS - 1, Math.round(e.y / TILE_SIZE)));
+        powerUps.push(new PowerUp(dropCol, dropRow, 'rocket', true));
+    }
+
+    enemiesKilled++;
+    if (enemiesKilled === 3) spawnPowerUp('shell');
+    else if (enemiesKilled === 5) spawnPowerUp('armor');
+    else if (enemiesKilled === 7) spawnPowerUp('turbo');
+    else if (enemiesKilled === 10) spawnPowerUp('double_shot');
+    else if (enemiesKilled === 13) spawnPowerUp('freeze');
+    else if (enemiesKilled === 16) spawnPowerUp('fortress');
+
+    // Серия из 4 убийств подряд даёт постоянный прирост скорости
+    if (player && !player.dead) {
+        player.killStreak++;
+        if (player.killStreak >= 4 && !player.hasSpeedBoost) {
+            player.activateSpeedBoost();
+            spawnFloatingText(player.x + 13, player.y - 6, 'SPEED +30%!', '#f87171');
+        }
+    }
+}
+
+function triggerSecretBlock(b) {
+    b.isSecret = false;
+    score += 500;
+    playSecretSound();
+    spawnFloatingText(b.x + 16, b.y, 'SECRET +500!', '#fef08a');
+    const secretRewards = ['turbo', 'freeze', 'fortress', 'repair', 'rocket'];
+    const reward = secretRewards[Math.floor(Math.random() * secretRewards.length)];
+    powerUps.push(new PowerUp(b.col, b.row, reward, true));
+}
+
+class Bullet {
+    constructor(x, y, dir, isPlayer, armorPiercing = false) {
+        this.x = x;
+        this.y = y;
+        this.width = 4;
+        this.height = 4;
+        this.dir = dir;
+        this.speed = 6;
+        this.isPlayer = isPlayer;
+        this.armorPiercing = armorPiercing;
+        this.active = true;
+    }
+
+    update() {
+        if (this.dir === UP) this.y -= this.speed;
+        if (this.dir === DOWN) this.y += this.speed;
+        if (this.dir === LEFT) this.x -= this.speed;
+        if (this.dir === RIGHT) this.x += this.speed;
+
+        if (this.x < 0 || this.x > WIDTH || this.y < 0 || this.y > HEIGHT) {
+            this.active = false;
+            createExplosion(this.x, this.y, false);
+            return;
+        }
+
+        for (let b of blocks) {
+            if (!b.intact || b.type === SAND) continue;
+
+            if (b.type === BRICK || b.type === STEEL) {
+                let hitSubRect = false;
+                let destroyedPart = false;
+                for (let sr = 0; sr < 2; sr++) {
+                    for (let sc = 0; sc < 2; sc++) {
+                        if (b.sub[sr][sc]) {
+                            const subRect = { x: b.x + sc * 16, y: b.y + sr * 16, width: 16, height: 16 };
+                            if (AABB(this, subRect)) {
+                                hitSubRect = true;
+                                if (b.type === BRICK || (b.type === STEEL && this.armorPiercing)) {
+                                    b.sub[sr][sc] = false;
+                                    destroyedPart = true;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    if (hitSubRect) break;
+                }
+
+                if (hitSubRect) {
+                    this.active = false;
+
+                    if (destroyedPart) {
+                        if (b.type === STEEL) {
+                            playSteelHitSound(true);
+                            spawnDebris(this.x, this.y, 'steel', 7);
+                        } else {
+                            playBrickHitSound();
+                            spawnDebris(this.x, this.y, 'brick', 8);
+                        }
+                        createExplosion(this.x, this.y, false);
+
+                        if (!b.sub[0][0] && !b.sub[0][1] && !b.sub[1][0] && !b.sub[1][1]) {
+                            b.intact = false;
+                            if (b.hasPowerUp) {
+                                powerUps.push(new PowerUp(b.col, b.row, 'shield'));
+                            }
+                            if (b.isSecret) {
+                                triggerSecretBlock(b);
+                            }
+                        }
+                    } else {
+                        createExplosion(this.x, this.y, false);
+                        spawnDebris(this.x, this.y, 'steel', 5);
+                        playSteelHitSound(false);
+                    }
+                    return;
+                }
+            } else if (b.type !== WATER && AABB(this, b)) {
+                this.active = false;
+                createExplosion(this.x, this.y, false);
+                return;
+            }
+        }
+
+        if (baseInstance && baseInstance.intact && AABB(this, baseInstance)) {
+            baseInstance.intact = false;
+            this.active = false;
+            createExplosion(baseInstance.x + 16, baseInstance.y + 16, true, 1.4);
+            spawnDebris(baseInstance.x + 16, baseInstance.y + 16, 'bomb', 18);
+            screenShake = Math.max(screenShake, 10);
+            playExplosionSound(true);
+            setTimeout(gameOver, 600);
+            return;
+        }
+
+        if (this.isPlayer) {
+            for (let e of enemies) {
+                if (AABB(this, e)) {
+                    this.active = false;
+                    if (e.invulnerableTimer > 0) {
+                        createExplosion(this.x, this.y, false);
+                        playSteelHitSound(false);
+                    } else if (e.isArmoredEnemy && e.hp > 1) {
+                        e.hp--;
+                        e.hitFlashTimer = 14;
+                        createExplosion(this.x, this.y, false);
+                        spawnDebris(this.x, this.y, 'steel', 8);
+                        playTankHitSound(true);
+
+                        const burstCount = e.hp === 1 ? 8 : 5;
+                        for (let i = 0; i < burstCount; i++) {
+                            particles.push(new Particle(
+                                e.x + e.width / 2 + (Math.random() - 0.5) * 10,
+                                e.y + e.height / 2 + (Math.random() - 0.5) * 10,
+                                (Math.random() - 0.5) * 1.2,
+                                -0.5 - Math.random() * 0.8,
+                                e.hp === 1 ? 3.5 : 2.8,
+                                e.hp === 1 ? 'rgba(20, 20, 24, 0.9)' : 'rgba(110, 118, 128, 0.78)',
+                                28 + Math.random() * 14,
+                                e.hp === 1 ? 'blackSmoke' : 'smoke'
+                            ));
+                        }
+                    } else if (e.hasArmor) {
+                        e.hasArmor = false;
+                        createExplosion(this.x, this.y, false);
+                        spawnDebris(this.x, this.y, 'steel', 8);
+                        playTankHitSound(true);
+                        e.invulnerableTimer = 30;
+                    } else {
+                        playTankHitSound(false);
+                        handleEnemyKilled(e, true);
+                    }
+                    return;
+                }
+            }
+        } else {
+            if (player && AABB(this, player)) {
+                this.active = false;
+                if (player.invulnerableTimer > 0) {
+                    createExplosion(this.x, this.y, false);
+                    playSteelHitSound(false);
+                } else if (player.hasArmor) {
+                    player.hasArmor = false;
+                    createExplosion(this.x, this.y, false);
+                    spawnDebris(this.x, this.y, 'steel', 8);
+                    playTankHitSound(true);
+                    player.invulnerableTimer = 60;
+                } else {
+                    player.dead = true;
+                    createExplosion(player.x + player.width / 2, player.y + player.height / 2, true);
+                    spawnDebris(player.x + player.width / 2, player.y + player.height / 2, 'tank', 16);
+                    addScorchDecal(player.x + player.width / 2, player.y + player.height / 2, 14);
+                    screenShake = Math.max(screenShake, 8);
+                    playTankHitSound(false);
+                    playExplosionSound(true, 0.055);
+                    handlePlayerDeath();
+                }
+                return;
+            }
+        }
+
+        for (let other of bullets) {
+            if (other !== this && other.active && other.isPlayer !== this.isPlayer) {
+                if (AABB(this, other)) {
+                    this.active = false;
+                    other.active = false;
+                    createExplosion(this.x, this.y, false);
+                    spawnDebris(this.x, this.y, 'steel', 4);
+                    return;
+                }
+            }
+        }
+    }
+
+    draw() {
+        ctx.save();
+        ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+
+        let rot = 0;
+        if (this.dir === RIGHT) rot = Math.PI / 2;
+        if (this.dir === DOWN) rot = Math.PI;
+        if (this.dir === LEFT) rot = -Math.PI / 2;
+        ctx.rotate(rot);
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(0, -4.5);
+        ctx.lineTo(2.2, -1);
+        ctx.lineTo(2.2, 4);
+        ctx.lineTo(-2.2, 4);
+        ctx.lineTo(-2.2, -1);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = this.armorPiercing ? '#38bdf8' : '#ea580c';
+        ctx.beginPath();
+        ctx.moveTo(0, -2.5);
+        ctx.lineTo(1.2, 0);
+        ctx.lineTo(1.2, 3);
+        ctx.lineTo(-1.2, 3);
+        ctx.lineTo(-1.2, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+class Rocket {
+    constructor(x, y, dir) {
+        this.x = x;
+        this.y = y;
+        this.width = 8;
+        this.height = 8;
+        this.dir = dir;
+        this.speed = 9;
+        this.active = true;
+        this.trail = [];
+    }
+
+    update() {
+        this.trail.push({ x: this.x + this.width / 2, y: this.y + this.height / 2 });
+        if (this.trail.length > 10) this.trail.shift();
+
+        if (this.dir === UP) this.y -= this.speed;
+        if (this.dir === DOWN) this.y += this.speed;
+        if (this.dir === LEFT) this.x -= this.speed;
+        if (this.dir === RIGHT) this.x += this.speed;
+
+        if (this.x + this.width < 0 || this.x > WIDTH || this.y + this.height < 0 || this.y > HEIGHT) {
+            this.active = false;
+            return;
+        }
+
+        for (let b of blocks) {
+            if (!b.intact || b.type === WATER || b.type === SAND) continue;
+
+            if (b.type === BRICK || b.type === STEEL) {
+                let destroyedAny = false;
+                for (let sr = 0; sr < 2; sr++) {
+                    for (let sc = 0; sc < 2; sc++) {
+                        if (b.sub[sr][sc]) {
+                            const subRect = { x: b.x + sc * 16, y: b.y + sr * 16, width: 16, height: 16 };
+                            if (AABB(this, subRect)) {
+                                b.sub[sr][sc] = false;
+                                destroyedAny = true;
+                            }
+                        }
+                    }
+                }
+                if (destroyedAny) {
+                    createExplosion(this.x + this.width / 2, this.y + this.height / 2, false);
+                    spawnDebris(this.x + 4, this.y + 4, b.type === BRICK ? 'brick' : 'steel', 6);
+                    playExplosionSound(false);
+                    if (!b.sub[0][0] && !b.sub[0][1] && !b.sub[1][0] && !b.sub[1][1]) {
+                        b.intact = false;
+                        if (b.hasPowerUp) powerUps.push(new PowerUp(b.col, b.row, 'shield'));
+                        if (b.isSecret) triggerSecretBlock(b);
+                    }
+                }
+            }
+        }
+
+        for (let e of enemies) {
+            if (!e.dead && AABB(this, e)) {
+                playTankHitSound(false);
+                handleEnemyKilled(e, true);
+            }
+        }
+
+        for (let other of bullets) {
+            if (other.active && !other.isPlayer && AABB(this, other)) {
+                other.active = false;
+                createExplosion(other.x, other.y, false);
+            }
+        }
+    }
+
+    draw() {
+        for (let i = 0; i < this.trail.length; i++) {
+            const t = this.trail[i];
+            const ratio = (i + 1) / this.trail.length;
+            ctx.save();
+            ctx.globalAlpha = ratio * 0.72;
+            ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#facc15';
+            ctx.beginPath();
+            ctx.arc(t.x, t.y, 2 + ratio * 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        ctx.save();
+        ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+
+        let rot = 0;
+        if (this.dir === RIGHT) rot = Math.PI / 2;
+        if (this.dir === DOWN) rot = Math.PI;
+        if (this.dir === LEFT) rot = -Math.PI / 2;
+        ctx.rotate(rot);
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(4, -3);
+        ctx.lineTo(-4, -3);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-3, -3, 6, 8);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-5, 2, 2, 4);
+        ctx.fillRect(3, 2, 2, 4);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-2, 5, 4, 4);
+
+        ctx.restore();
+    }
+}
+
+class Explosion {
+    constructor(x, y, big, scale = 1) {
+        this.x = x;
+        this.y = y;
+        this.big = big;
+        this.scale = scale;
+        this.life = 0;
+        this.maxLife = big ? 18 : 9;
+    }
+
+    update() {
+        this.life++;
+    }
+
+    draw() {
+        const size = (this.big ? (this.life * 2.8) : (this.life * 1.4)) * this.scale;
+        const alpha = 1 - (this.life / this.maxLife);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+
+        // Ударная волна
+        if (this.big) {
+            ctx.strokeStyle = 'rgba(255, 237, 213, 0.65)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, size * 1.15, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(this.x, this.y, size, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(this.x, this.y, size * 0.7, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(this.x, this.y, size * 0.32, 0, Math.PI * 2); ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+// ==================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ====================
+function AABB(rect1, rect2) {
+    return (
+        rect1.x < rect2.x + rect2.width &&
+        rect1.x + rect1.width > rect2.x &&
+        rect1.y < rect2.y + rect2.height &&
+        rect1.y + rect1.height > rect2.y
+    );
+}
+
+function createExplosion(x, y, big, scale = 1) {
+    explosions.push(new Explosion(x, y, big, scale));
+}
+
+function spawnPowerUp(type) {
+    let placed = false;
+    let attempts = 0;
+    while (!placed && attempts < 50) {
+        const minRow = Math.floor(ROWS / 2);
+        const r = minRow + Math.floor(Math.random() * (ROWS - minRow));
+        const c = Math.floor(Math.random() * COLS);
+        const rect = { x: c * TILE_SIZE, y: r * TILE_SIZE, width: TILE_SIZE, height: TILE_SIZE };
+
+        let hasCollision = false;
+        for (let b of blocks) {
+            if (b.intact && b.type !== SAND && AABB(rect, b)) { hasCollision = true; break; }
+        }
+        if (baseInstance && baseInstance.intact && AABB(rect, baseInstance)) hasCollision = true;
+        if (player && AABB(rect, player)) hasCollision = true;
+        for (let e of enemies) {
+            if (AABB(rect, e)) { hasCollision = true; break; }
+        }
+
+        if (!hasCollision) {
+            powerUps.push(new PowerUp(c, r, type));
+            placed = true;
+        }
+        attempts++;
+    }
+}
+
+// Укрепление штаба стальной бронёй (бонус «Крепость»)
+function setBaseWallsType(newType) {
+    const wallCoords = [
+        { c: 5, r: 12 }, { c: 7, r: 12 },
+        { c: 5, r: 11 }, { c: 6, r: 11 }, { c: 7, r: 11 }
+    ];
+    for (let pos of wallCoords) {
+        let existing = blocks.find(b => b.col === pos.c && b.row === pos.r);
+        if (existing) {
+            existing.type = newType;
+            existing.intact = true;
+            existing.sub = [[true, true], [true, true]];
+        } else {
+            blocks.push(new Block(pos.c, pos.r, newType));
+        }
+    }
+}
+
+function applyPowerUpToTank(tank, type) {
+    if (type === 'shield') {
+        tank.invulnerableTimer = 600;
+        if (tank.isPlayer) spawnFloatingText(tank.x + 13, tank.y - 6, 'SHIELD!', '#38bdf8');
+    } else if (type === 'shell') {
+        tank.hasArmorPiercing = true;
+        if (tank.isPlayer) spawnFloatingText(tank.x + 13, tank.y - 6, 'AP SHELLS!', '#86efac');
+    } else if (type === 'armor') {
+        tank.hasArmor = true;
+        if (tank.isPlayer) spawnFloatingText(tank.x + 13, tank.y - 6, 'ARMOR UP!', '#cbd5e1');
+    } else if (type === 'double_shot') {
+        tank.hasDoubleShot = true;
+        if (tank.isPlayer) spawnFloatingText(tank.x + 13, tank.y - 6, 'TWIN GUN!', '#f87171');
+    } else if (type === 'rocket') {
+        tank.hasRocket = true;
+        if (tank.isPlayer) spawnFloatingText(tank.x + 13, tank.y - 6, 'ROCKET READY!', '#fb923c');
+    } else if (type === 'turbo') {
+        tank.turboTimer = 600;
+        if (tank.isPlayer) spawnFloatingText(tank.x + 13, tank.y - 6, 'TURBO!', '#facc15');
+    } else if (type === 'freeze' && tank.isPlayer) {
+        freezeTimer = 480;
+        spawnFloatingText(tank.x + 13, tank.y - 6, 'FREEZE!', '#7dd3fc');
+    } else if (type === 'fortress' && tank.isPlayer) {
+        fortressTimer = 900;
+        setBaseWallsType(STEEL);
+        spawnFloatingText(tank.x + 13, tank.y - 6, 'FORTRESS!', '#e2e8f0');
+    } else if (type === 'repair' && tank.isPlayer) {
+        lives++;
+        tank.hasArmor = true;
+        spawnFloatingText(tank.x + 13, tank.y - 6, '+1 LIFE!', '#4ade80');
+    }
+}
+
+function buildLevel() {
+    blocks = [];
+    decals = [];
+    const currentMap = getLevelMap();
+    const secrets = getSecretCoordsForLevel();
+
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const val = currentMap[r][c];
+            if (val === BRICK || val === STEEL || val === WATER || val === SAND) {
+                const b = new Block(c, r, val);
+
+                if (currentLevel === 1 && c === 4 && r === 11) b.hasPowerUp = true;
+                if (currentLevel === 2 && c === 2 && r === 12) b.hasPowerUp = true;
+                if (currentLevel === 3 && c === 6 && r === 7) b.hasPowerUp = true;
+                if (currentLevel === 4 && c === 8 && r === 7) b.hasPowerUp = true;
+
+                if (val === BRICK && secrets.some(s => s.c === c && s.r === r)) {
+                    b.isSecret = true;
+                }
+
+                blocks.push(b);
+            } else if (val === BASE) {
+                if (r === 12 && c === 6) {
+                    baseInstance = new Base(c, r);
+                } else {
+                    blocks.push(new Block(c, r, BRICK));
+                }
+            }
+        }
+    }
+}
+
+function spawnPlayer(savedProgress = null) {
+    player = new Tank(4 * TILE_SIZE, 12 * TILE_SIZE, true);
+    if (savedProgress) {
+        player.hasArmorPiercing = savedProgress.hasArmorPiercing;
+        player.hasArmor = savedProgress.hasArmor;
+        player.hasDoubleShot = savedProgress.hasDoubleShot;
+        player.hasRocket = Boolean(savedProgress.hasRocket);
+        player.killStreak = savedProgress.killStreak;
+        if (savedProgress.hasSpeedBoost) player.activateSpeedBoost();
+    }
+}
+
+function spawnEnemy() {
+    if (enemiesToSpawn <= 0 || enemies.length >= 4) return;
+
+    const spawnPoints = [0, 6 * TILE_SIZE, 12 * TILE_SIZE];
+    const x = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
+
+    let canSpawn = true;
+    const tempRect = { x: x - 4, y: -4, width: 34, height: 34 };
+    for (let e of enemies) {
+        if (AABB(tempRect, e)) canSpawn = false;
+    }
+    if (player && AABB(tempRect, player)) canSpawn = false;
+
+    if (canSpawn) {
+        enemiesSpawnedCount++;
+        const isFast = (enemiesSpawnedCount % 3 === 0);
+        const isArmored = (enemiesSpawnedCount % 4 === 0);
+        enemies.push(new Tank(x, 0, false, { isFast, isArmored }));
+        enemiesToSpawn--;
+    }
+}
+
+function handlePlayerDeath() {
+    lives--;
+    player = null;
+    if (lives < 0) {
+        setTimeout(gameOver, 1000);
+    } else {
+        setTimeout(() => {
+            if (gameState === 'PLAYING') spawnPlayer();
+        }, 1500);
+    }
+}
+
+// ==================== УПРАВЛЕНИЕ ЭКРАНАМИ И СОСТОЯНИЯМИ ====================
+function hideAllScreens() {
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('game-over-screen').classList.add('hidden');
+    document.getElementById('victory-screen').classList.add('hidden');
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('ui-layer').style.backgroundColor = 'transparent';
+}
+
+function showMainMenu() {
+    gameState = 'START';
+    hideAllScreens();
+    document.getElementById('hud').classList.remove('active');
+    document.getElementById('ui-layer').style.backgroundColor = 'rgba(0, 0, 0, 0.82)';
+    document.getElementById('start-screen').classList.remove('hidden');
+}
+
+function quitToMainMenu() {
+    isPaused = false;
+    showMainMenu();
+}
+
+function togglePause() {
+    if (gameState !== 'PLAYING') return;
+    isPaused = !isPaused;
+    if (isPaused) {
+        document.getElementById('ui-layer').style.backgroundColor = 'rgba(0, 0, 0, 0.82)';
+        document.getElementById('pause-screen').classList.remove('hidden');
+    } else {
+        document.getElementById('ui-layer').style.backgroundColor = 'transparent';
+        document.getElementById('pause-screen').classList.add('hidden');
+    }
+}
+
+async function startGame(level) {
+    await initAudio();
+    playStartMelody();
+    currentLevel = level || 1;
+    score = 0;
+    lives = 3;
+    startLevel();
+}
+
+function restartCurrentLevel() {
+    lives = 3;
+    score = 0;
+    startLevel();
+}
+
+function startLevel(savedProgress = null) {
+    hideAllScreens();
+    document.getElementById('hud').classList.add('active');
+    gameState = 'PLAYING';
+    isPaused = false;
+    levelWon = false;
+    prizeEagle = null;
+    enemiesKilled = 0;
+    enemiesSpawnedCount = 0;
+    enemiesToSpawn = getEnemiesForLevel();
+    freezeTimer = 0;
+    fortressTimer = 0;
+    screenShake = 0;
+    bomberCooldown = 1080 + Math.floor(Math.random() * 420); // 18–25 секунд
+
+    enemies = [];
+    bullets = [];
+    rockets = [];
+    explosions = [];
+    particles = [];
+    floatingTexts = [];
+    powerUps = [];
+    bombers = [];
+    fallingBombs = [];
+
+    buildLevel();
+    spawnPlayer(savedProgress);
+}
+
+function nextLevel() {
+    const savedProgress = (player && !player.dead) ? {
+        hasArmorPiercing: player.hasArmorPiercing,
+        hasArmor: player.hasArmor,
+        hasDoubleShot: player.hasDoubleShot,
+        hasRocket: player.hasRocket,
+        killStreak: player.killStreak,
+        hasSpeedBoost: player.hasSpeedBoost
+    } : null;
+
+    currentLevel++;
+    if (currentLevel > 4) {
+        gameState = 'GAMEWON';
+        hideAllScreens();
+        document.getElementById('hud').classList.remove('active');
+        document.getElementById('ui-layer').style.backgroundColor = 'rgba(0, 0, 0, 0.82)';
+        const vs = document.getElementById('victory-screen');
+        vs.querySelector('h1').innerText = 'YOU WIN!';
+        vs.querySelector('#victory-text').innerText = 'All levels completed!';
+        const nextBtn = document.getElementById('next-lvl-btn');
+        if (nextBtn) nextBtn.classList.add('hidden');
+        vs.classList.remove('hidden');
+        return;
+    }
+    startLevel(savedProgress);
+}
+
+function gameOver() {
+    if (gameState === 'GAMEOVER') return;
+    gameState = 'GAMEOVER';
+    hideAllScreens();
+    document.getElementById('hud').classList.remove('active');
+    document.getElementById('ui-layer').style.backgroundColor = 'rgba(0, 0, 0, 0.82)';
+    document.getElementById('game-over-screen').classList.remove('hidden');
+    document.getElementById('final-score').innerText = `SCORE: ${score}`;
+}
+
+function gameVictory() {
+    if (gameState === 'VICTORY' || gameState === 'GAMEWON') return;
+    gameState = 'VICTORY';
+    hideAllScreens();
+    document.getElementById('hud').classList.remove('active');
+    document.getElementById('ui-layer').style.backgroundColor = 'rgba(0, 0, 0, 0.82)';
+    const vs = document.getElementById('victory-screen');
+    vs.querySelector('h1').innerText = 'STAGE CLEAR!';
+    vs.querySelector('#victory-text').innerText = 'Prize Collected!';
+    const nextBtn = document.getElementById('next-lvl-btn');
+    if (nextBtn) nextBtn.classList.remove('hidden');
+    vs.classList.remove('hidden');
+}
+
+// ==================== ВВОД С КЛАВИАТУРЫ И ТАЧ-УПРАВЛЕНИЕ ====================
+window.addEventListener('keydown', (e) => {
+    if (Object.prototype.hasOwnProperty.call(keys, e.key)) keys[e.key] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+    }
+
+    if (e.key === ' ' || e.key === 'Spacebar') {
+        if (!spaceWasPressed) {
+            spaceWasPressed = true;
+            if (gameState === 'START') startGame(1);
+            else if (gameState === 'GAMEOVER') restartCurrentLevel();
+            else if (gameState === 'VICTORY') nextLevel();
+            else if (gameState === 'GAMEWON') showMainMenu();
+        }
+    }
+
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+        togglePause();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (Object.prototype.hasOwnProperty.call(keys, e.key)) keys[e.key] = false;
+    if (e.key === ' ' || e.key === 'Spacebar') spaceWasPressed = false;
+});
+
+function addTouch(id, keyMap) {
+    const el = document.getElementById(id);
+    if (!el) return;
+
+    const triggerStart = (e) => { e.preventDefault(); keyMap.forEach(k => keys[k] = true); };
+    const triggerEnd = (e) => { e.preventDefault(); keyMap.forEach(k => keys[k] = false); };
+
+    el.addEventListener('touchstart', triggerStart, { passive: false });
+    el.addEventListener('touchend', triggerEnd, { passive: false });
+    el.addEventListener('mousedown', triggerStart);
+    el.addEventListener('mouseup', triggerEnd);
+    el.addEventListener('mouseleave', triggerEnd);
+}
+
+addTouch('btn-up', ['ArrowUp', 'w']);
+addTouch('btn-down', ['ArrowDown', 's']);
+addTouch('btn-left', ['ArrowLeft', 'a']);
+addTouch('btn-right', ['ArrowRight', 'd']);
+addTouch('btn-fire', ['Space', ' ']);
+
+// ==================== ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ ====================
+function gameLoop(timestamp) {
+    if (timestamp - lastTime < 16) {
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+    lastTime = timestamp;
+
+    if (isPaused) {
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+
+    frameCount++;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - 0.5);
+
+    if (gameState === 'PLAYING') {
+        if (freezeTimer > 0) freezeTimer--;
+        if (fortressTimer > 0) {
+            fortressTimer--;
+            if (fortressTimer === 0) setBaseWallsType(BRICK);
+        }
+
+        // Таймер прилёта бомбардировщика
+        bomberCooldown--;
+        if (bomberCooldown <= 0) {
+            bombers.push(new Bomber());
+            bomberCooldown = 1080 + Math.floor(Math.random() * 420);
+        }
+
+        spawnTimer++;
+        if (spawnTimer > 150) {
+            spawnEnemy();
+            spawnTimer = 0;
+        }
+
+        if (enemiesToSpawn <= 0 && enemies.length === 0 && !levelWon) {
+            if (!prizeEagle) prizeEagle = new Prize(6, 9);
+        }
+
+        if (prizeEagle) {
+            prizeEagle.update();
+            if (prizeEagle.timer <= 0) {
+                gameOver();
+            } else if (player && !player.dead && AABB(player, prizeEagle)) {
+                levelWon = true;
+                score += 500;
+                createExplosion(prizeEagle.x + 16, prizeEagle.y + 16, true);
+                playExplosionSound(true);
+                prizeEagle = null;
+                setTimeout(gameVictory, 1000);
+            }
+        }
+
+        if (player && !player.dead) player.update();
+
+        enemies = enemies.filter(e => !e.dead);
+        enemies.forEach(e => e.update());
+
+        powerUps.forEach(p => {
+            if (!p.active) return;
+
+            if (player && !player.dead && AABB(player, p)) {
+                applyPowerUpToTank(player, p.type);
+                p.active = false;
+                playPowerUpSound();
+                score += 300;
+            }
+
+            if (!p.playerOnly && p.type !== 'freeze' && p.type !== 'fortress' && p.type !== 'repair') {
+                enemies.forEach(e => {
+                    if (!e.dead && p.active && AABB(e, p)) {
+                        applyPowerUpToTank(e, p.type);
+                        p.active = false;
+                    }
+                });
+            }
+        });
+        powerUps = powerUps.filter(p => p.active);
+
+        bullets.forEach(b => b.update());
+        bullets = bullets.filter(b => b.active);
+
+        rockets.forEach(r => r.update());
+        rockets = rockets.filter(r => r.active);
+
+        bombers.forEach(b => b.update());
+        bombers = bombers.filter(b => !b.done);
+
+        fallingBombs.forEach(fb => fb.update());
+        fallingBombs = fallingBombs.filter(fb => !fb.exploded);
+
+        explosions.forEach(e => e.update());
+        explosions = explosions.filter(e => e.life < e.maxLife);
+
+        particles.forEach(p => p.update());
+        particles = particles.filter(p => p.life > 0);
+
+        floatingTexts.forEach(ft => ft.update());
+        floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+    }
+
+    // ==================== ОТРИСОВКА КАДРА ====================
+    ctx.save();
+    if (screenShake > 0) {
+        const sx = (Math.random() - 0.5) * screenShake * 1.4;
+        const sy = (Math.random() - 0.5) * screenShake * 1.4;
+        ctx.translate(sx, sy);
+    }
+
+    if (textures.ground) {
+        ctx.drawImage(textures.ground, 0, 0);
+    } else {
+        ctx.fillStyle = '#14171a';
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+
+    // Следы гусениц и гарь от взрывов на земле
+    for (let d of decals) {
+        ctx.save();
+        if (d.type === 'scorch') {
+            ctx.fillStyle = `rgba(12, 10, 8, ${d.alpha})`;
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (d.type === 'track') {
+            ctx.translate(d.x, d.y);
+            ctx.rotate(d.angle);
+            ctx.fillStyle = d.color;
+            ctx.fillRect(-12, -2, 5, 4);
+            ctx.fillRect(7, -2, 5, 4);
+        }
+        ctx.restore();
+    }
+
+    if (gameState === 'PLAYING' || gameState === 'GAMEOVER' || gameState === 'VICTORY' || gameState === 'GAMEWON' || gameState === 'START') {
+        blocks.forEach(b => { if (b.type === SAND) b.draw(); });
+        blocks.forEach(b => { if (b.type !== SAND) b.draw(); });
+
+        if (baseInstance) baseInstance.draw();
+        if (prizeEagle) prizeEagle.draw();
+        powerUps.forEach(p => p.draw());
+
+        if (player && !player.dead) player.draw();
+        enemies.forEach(e => e.draw());
+
+        bullets.forEach(b => b.draw());
+        rockets.forEach(r => r.draw());
+
+        particles.forEach(p => p.draw());
+        explosions.forEach(e => e.draw());
+        fallingBombs.forEach(fb => fb.draw());
+        bombers.forEach(b => b.draw());
+        floatingTexts.forEach(ft => ft.draw());
+
+        document.getElementById('hud-lives').innerText = `P1:${Math.max(0, lives)}`;
+        document.getElementById('hud-score').innerText = `SCR:${score}`;
+        document.getElementById('hud-level').innerText = `LVL:${currentLevel} E:${enemiesToSpawn + enemies.length}`;
+    }
+
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+window.onload = function () {
+    createProceduralTextures();
+    buildLevel();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
